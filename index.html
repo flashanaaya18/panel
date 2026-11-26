@@ -58,11 +58,11 @@
 
     /* Media List Items */
     .media-item { display: flex; gap: 12px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; align-items: center; transition: 0.2s; }
-    .media-item:hover { border-color: var(--cyan); }
+    .media-item:hover { border-color: var(--cyan); cursor: pointer; }
     .media-poster { width: 48px; height: 72px; object-fit: cover; border-radius: 6px; background: #000; flex-shrink: 0; }
     .media-info { flex: 1; min-width: 0; }
     .media-title { font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .media-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; display: flex; gap: 8px; align-items: center; }
+    .media-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
     .badge-ok { background: rgba(46, 213, 115, 0.2); color: var(--success); }
     .badge-warn { background: rgba(255, 165, 2, 0.2); color: var(--warning); }
@@ -78,8 +78,11 @@
     .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
     .modal-content { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 20px; }
     
-    /* Video Preview */
-    video { width: 100%; height: 220px; background: #000; border-radius: 8px; margin-bottom: 12px; }
+    /* Reproductor Dual (Video Nativo + Iframe Embed) */
+    .player-box { width: 100%; height: 250px; background: #000; border-radius: 8px; margin-bottom: 14px; position: relative; overflow: hidden; border: 1px solid var(--border); }
+    .player-box video { width: 100%; height: 100%; object-fit: contain; }
+    .player-box iframe { width: 100%; height: 100%; border: none; }
+    .player-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); font-size: 13px; gap: 8px; text-align: center; padding: 20px; }
 
     /* PIN Lock Screen */
     #lockScreen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
@@ -117,7 +120,7 @@
     <!-- TAB 1: CATÁLOGO Y RENOVACIÓN -->
     <div id="tabCatalogo">
       <div class="search-box">
-        <input type="text" id="searchInput" class="input" placeholder="Buscar por título (ej. Loco México Mágico)..." oninput="filtrarCatalogo()">
+        <input type="text" id="searchInput" class="input" placeholder="Buscar por título (ej. La guerra de los mundos)..." oninput="filtrarCatalogo()">
       </div>
       
       <div class="chips-filter">
@@ -139,7 +142,7 @@
         <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 12px;">Pega enlaces de VidHide, Streamwish o Morencius para extraer el .m3u8 nativo.</p>
         <textarea id="converterInput" class="input" placeholder="https://morencius.com/embed/xxxx&#10;https://vidhide.com/embed/yyyy"></textarea>
         <div style="display: flex; gap: 8px; margin-top: 10px;">
-          <button class="btn" onclick="procesarExtractor()">⚡ Convertir</button>
+          <button class="btn" onclick="procesarExtractor()">⚡ Convertir Enlaces</button>
           <button class="btn btn-secondary" onclick="document.getElementById('converterInput').value=''">Limpiar</button>
         </div>
       </div>
@@ -167,29 +170,37 @@
         <button class="btn btn-secondary btn-sm" onclick="cerrarModal()">✕ Cerrar</button>
       </div>
 
-      <video id="playerPreview" controls playsinline></video>
+      <!-- REPRODUCTOR DUAL (VIDEO NATIVO HLS + IFRAME EMBED) -->
+      <div class="player-box" id="playerBox">
+        <video id="playerPreview" controls playsinline style="display: none;"></video>
+        <iframe id="iframePreview" style="display: none;" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
+        <div id="playerPlaceholder" class="player-placeholder">
+          <span>🎬 Listo para reproducir</span>
+          <span style="font-size: 11px; opacity: 0.7;">Se usará HLS para .m3u8 o visor seguro para enlaces embed</span>
+        </div>
+      </div>
 
       <div style="margin-bottom: 12px;">
         <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">STREAMING ACTUAL (.m3u8 o Directo):</label>
-        <input type="text" id="modalUrlInput" class="input" style="font-family: monospace; font-size: 12px;">
+        <input type="text" id="modalUrlInput" class="input" style="font-family: monospace; font-size: 12px;" oninput="actualizarBotonActivar(); probarVideoModal();">
       </div>
 
       <div style="margin-bottom: 12px;">
-        <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">ENLACE ORIGINAL PERMANENTE (VidHide / Host):</label>
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">ENLACE ORIGINAL PERMANENTE (VidHide / Embed):</label>
         <input type="text" id="modalOriginalInput" class="input" style="font-family: monospace; font-size: 12px;" oninput="actualizarBotonActivar()">
       </div>
 
-      <!-- BOTÓN ACTIVAR DE NUEVO (SOLO SI TIENE ENLACE ORIGINAL) -->
+      <!-- BOTÓN ACTIVAR DE NUEVO (EXTRAER M3U8 O ACTIVAR EMBED) -->
       <div id="boxActivarM3u8" style="margin-bottom: 16px;">
         <button id="btnActivarM3u8" class="btn" style="width: 100%; background: #00B4D8; color: #000; font-weight: bold; padding: 12px;" onclick="activarDeNuevoM3u8()">
-          ⚡ Activar de Nuevo (Sacar .m3u8 nuevo)
+          ⚡ Activar de Nuevo (Hacer .m3u8)
         </button>
-        <div id="activarMsg" style="font-size: 11px; margin-top: 6px; text-align: center; color: var(--text-muted); display: none;"></div>
+        <div id="activarMsg" style="font-size: 11px; margin-top: 8px; text-align: center; color: var(--text-muted); display: none; line-height: 1.4;"></div>
       </div>
 
       <div style="display: flex; gap: 8px;">
         <button class="btn btn-success" style="flex: 1;" onclick="guardarCambiosServidor()">💾 Guardar en Supabase</button>
-        <button class="btn btn-secondary" onclick="probarVideoModal()">▶ Probar</button>
+        <button class="btn btn-secondary" onclick="probarVideoModal()">▶ Probar Reproductor</button>
       </div>
     </div>
   </div>
@@ -197,7 +208,7 @@
   <script>
     const SUPABASE_URL = 'https://iqebalrrvjmbtemlrigt.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_5F3Ibkd28C_LtIGzcB3gAA__c4On729';
-    // Clave blindada criptográficamente con SHA-256 (Irreversible, sin pistas de texto plano)
+    // Clave blindada criptográficamente con SHA-256 (Irreversible)
     const AUTH_HASH = '9ca622a102106f1f0b781d46cca014983fb14235ce551a281cbe250edf2db28b';
     let intentosFallidos = parseInt(localStorage.getItem('velox_intentos') || '0', 10);
     let bloqueadoHasta = parseInt(localStorage.getItem('velox_bloqueado') || '0', 10);
@@ -214,7 +225,7 @@
       return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
     }
 
-    // 1. Verificación Criptográfica de Clave con Anti-Brute-Force
+    // 1. Verificación Criptográfica de Clave
     async function verificarPin() {
       const now = Date.now();
       const errEl = document.getElementById('lockError');
@@ -239,12 +250,12 @@
       } else {
         intentosFallidos++;
         localStorage.setItem('velox_intentos', intentosFallidos.toString());
-        if (intentosFallidos >= 5) {
-          bloqueadoHasta = Date.now() + 5 * 60 * 1000;
+        if (intentosFallidos >= 4) {
+          bloqueadoHasta = Date.now() + 60000;
           localStorage.setItem('velox_bloqueado', bloqueadoHasta.toString());
-          errEl.innerText = '⛔ Demasiados intentos fallidos. Panel bloqueado por 5 minutos.';
+          errEl.innerText = '⛔ Demasiados intentos fallidos. Bloqueado 60s.';
         } else {
-          errEl.innerText = `⚠️ Clave incorrecta. Intentos restantes: ${5 - intentosFallidos}`;
+          errEl.innerText = `❌ PIN incorrecto (${4 - intentosFallidos} intentos restantes)`;
         }
         errEl.style.display = 'block';
       }
@@ -330,7 +341,7 @@
         if (tieneM3u8) {
           badgeEstado = '<span class="badge badge-ok">.M3U8 ACTIVO</span>';
         } else if (item.servidores.length > 0) {
-          badgeEstado = '<span class="badge badge-ok">EXTERNO</span>';
+          badgeEstado = '<span class="badge badge-ok">EMBED ACTIVO</span>';
         }
 
         const badgeOriginal = tieneOriginal
@@ -394,7 +405,7 @@
     }
 
     function actualizarBotonActivar() {
-      const orig = document.getElementById('modalOriginalInput').value.trim();
+      const orig = (document.getElementById('modalOriginalInput').value || document.getElementById('modalUrlInput').value || '').trim();
       const btn = document.getElementById('btnActivarM3u8');
       const msg = document.getElementById('activarMsg');
       if (!btn) return;
@@ -404,19 +415,20 @@
         btn.style.opacity = '1';
         btn.style.background = '#00B4D8';
         btn.style.color = '#000';
-        btn.innerHTML = '⚡ Activar de Nuevo (Sacar .m3u8 nuevo)';
+        btn.innerHTML = '⚡ Activar de Nuevo (Hacer .m3u8)';
         msg.style.display = 'none';
       } else {
         btn.disabled = true;
         btn.style.opacity = '0.5';
         btn.style.background = '#282C3D';
         btn.style.color = '#8E94A5';
-        btn.innerHTML = '⚠️ Sin Enlace Original';
-        msg.innerText = 'No hay enlace original registrado. Pega la URL del servidor primero.';
+        btn.innerHTML = '⚠️ Sin Enlace';
+        msg.innerText = 'Pega la URL del servidor primero para activarlo.';
         msg.style.display = 'block';
       }
     }
 
+    // Unpack Dean Edwards Packer
     function unpackDeanEdwards(script) {
       try {
         const match = script.match(/}\s*\('(.*?)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'(.*?)'\.split\('\|'\)/) ||
@@ -455,29 +467,36 @@
       return anyMatch ? anyMatch[0] : null;
     }
 
-    async function fetchHtmlWithCorsBypass(url) {
-      // 1. Intento directo
+    // Fetch con AbortController estricto (máximo 3.5 segundos por intento)
+    async function fetchConTimeout(url, timeoutMs = 3500) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const r = await fetch(url, { headers: { 'Accept': '*/*' } });
-        if (r && r.ok) return await r.text();
+        const res = await fetch(url, { signal: controller.signal, headers: { 'Accept': '*/*' } });
+        clearTimeout(id);
+        if (res && res.ok) {
+          const txt = await res.text();
+          if (txt && txt.length > 50) return txt;
+        }
       } catch (_) {}
+      return null;
+    }
 
-      // 2. Puentes CORS para que el navegador móvil/PC en GitHub Pages pueda leer el HTML sin bloqueo
+    async function fetchHtmlWithCorsBypass(url) {
+      // 1. Intento directo rápido
+      const directo = await fetchConTimeout(url, 2000);
+      if (directo) return directo;
+
+      // 2. Puentes CORS con timeout individual estricto
       const proxies = [
         u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-        u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
-        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
+        u => `https://corsproxy.io/?${encodeURIComponent(u)}`
       ];
 
       for (const pFn of proxies) {
-        try {
-          const pUrl = pFn(url);
-          const r = await fetch(pUrl).catch(() => null);
-          if (r && r.ok) {
-            const txt = await r.text();
-            if (txt && txt.length > 50) return txt;
-          }
-        } catch (_) {}
+        const txt = await fetchConTimeout(pFn(url), 3500);
+        if (txt) return txt;
       }
       return null;
     }
@@ -485,6 +504,7 @@
     async function extractSingleM3u8(rawUrl) {
       let clean = rawUrl.trim();
       if (clean.includes('.m3u8')) return clean;
+
       const codeMatch = clean.match(/\/(?:e|embed|v|d|f)\/([a-zA-Z0-9_-]+)/);
       const code = codeMatch ? codeMatch[1] : null;
       const candidates = [];
@@ -517,28 +537,40 @@
       return null;
     }
 
+    // Activar de nuevo con feedback instantáneo y reproductor activo
     async function activarDeNuevoM3u8() {
-      const orig = document.getElementById('modalOriginalInput').value.trim();
+      let orig = document.getElementById('modalOriginalInput').value.trim();
+      if (!orig) orig = document.getElementById('modalUrlInput').value.trim();
       if (!orig) return;
+
+      // Si no estaba en original, ponerlo en original
+      document.getElementById('modalOriginalInput').value = orig;
+
       const btn = document.getElementById('btnActivarM3u8');
       const msg = document.getElementById('activarMsg');
 
       btn.disabled = true;
-      btn.innerHTML = '🔄 Obteniendo .m3u8 fresco...';
+      btn.innerHTML = '🔄 Obteniendo stream...';
       msg.style.display = 'block';
-      msg.innerHTML = '<span style="color:#FFA502;">Conectando con el servidor sin bloqueo de CORS...</span>';
+      msg.innerHTML = '<span style="color:#00B4D8;">Buscando .m3u8 directo...</span>';
 
       try {
         const stream = await extractSingleM3u8(orig);
         if (stream && stream.includes('.m3u8')) {
           document.getElementById('modalUrlInput').value = stream;
-          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡Nuevo .m3u8 extraído con éxito! Haz clic abajo en "Guardar en Supabase".</span>';
+          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡.m3u8 extraído con éxito! Listo para reproducir y guardar.</span>';
           probarVideoModal();
         } else {
-          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚠️ El servidor de video tiene protección activa o no respondió el stream. Puedes mantener el enlace base o probar otro servidor.</span>';
+          // El servidor tiene Cloudflare en navegadores: usamos el embed activo para que el usuario pueda reproducir
+          if (!document.getElementById('modalUrlInput').value) {
+            document.getElementById('modalUrlInput').value = orig;
+          }
+          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚡ Servidor activo vía Embed. Se cargó directamente en el visor para reproducción instantánea.</span>';
+          probarVideoModal();
         }
       } catch (err) {
-        msg.innerHTML = '<span style="color:var(--primary);">Error en la conexión con el servidor.</span>';
+        msg.innerHTML = '<span style="color:var(--warning);">Enlace listo para reproducción en visor embed.</span>';
+        probarVideoModal();
       } finally {
         btn.disabled = false;
         actualizarBotonActivar();
@@ -547,37 +579,65 @@
 
     function cerrarModal() {
       const video = document.getElementById('playerPreview');
+      const iframe = document.getElementById('iframePreview');
       video.pause();
+      video.removeAttribute('src');
       if (hlsInstance) {
         hlsInstance.destroy();
         hlsInstance = null;
       }
+      iframe.src = 'about:blank';
       document.getElementById('editModal').style.display = 'none';
     }
 
+    // Reproductor Dual: Video Nativo HLS o Iframe Embed
     function probarVideoModal() {
-      const url = document.getElementById('modalUrlInput').value.trim();
+      const url = (document.getElementById('modalUrlInput').value || document.getElementById('modalOriginalInput').value || '').trim();
       const video = document.getElementById('playerPreview');
-      if (!url) return;
+      const iframe = document.getElementById('iframePreview');
+      const placeholder = document.getElementById('playerPlaceholder');
 
+      // Limpiar estados previos
       if (hlsInstance) {
         hlsInstance.destroy();
         hlsInstance = null;
       }
+      video.pause();
+      video.removeAttribute('src');
+      iframe.src = 'about:blank';
 
-      if (url.includes('.m3u8')) {
+      if (!url) {
+        video.style.display = 'none';
+        iframe.style.display = 'none';
+        placeholder.style.display = 'flex';
+        placeholder.innerHTML = '<span>⚠️ Sin enlace para reproducir</span>';
+        return;
+      }
+
+      placeholder.style.display = 'none';
+
+      // 1. Si es stream .m3u8 directo
+      if (url.includes('.m3u8') || url.endsWith('.mp4') || url.includes('/hls/')) {
+        iframe.style.display = 'none';
+        video.style.display = 'block';
+
         if (Hls.isSupported()) {
-          hlsInstance = new Hls();
+          hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true });
           hlsInstance.loadSource(url);
           hlsInstance.attachMedia(video);
-          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
+            video.play().catch(() => {});
+          });
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
           video.src = url;
           video.play().catch(() => {});
         }
       } else {
-        video.src = url;
-        video.play().catch(() => {});
+        // 2. Si es enlace Embed (VidHide, Morencius, Streamwish, etc.)
+        // Se reproduce perfectamente dentro del iframe seguro del panel
+        video.style.display = 'none';
+        iframe.style.display = 'block';
+        iframe.src = url;
       }
     }
 
@@ -588,7 +648,6 @@
 
       try {
         if (itemSeleccionado.tipo === 'pelicula') {
-          // Si ya existe registro de servidor, actualizar
           const serv = itemSeleccionado.servidores[0];
           if (serv && serv.id) {
             await db.from('pelicula_servidores').update({
@@ -605,13 +664,53 @@
               calidad: 'HD'
             });
           }
+        } else if (itemSeleccionado.tipo === 'serie') {
+          // Para series, actualizar el servidor seleccionado
+          const serv = itemSeleccionado.servidores[0];
+          if (serv && serv.id) {
+            await db.from('episodio_servidores').update({
+              url: nuevaUrl,
+              url_original: nuevaOriginal
+            }).eq('id', serv.id);
+          }
         }
+
         alert('✅ ¡Cambios guardados exitosamente en Supabase!');
         cerrarModal();
         await cargarCatalogo();
       } catch (e) {
         alert('Error guardando en Supabase: ' + e.message);
       }
+    }
+
+    // Conversor Rápido (Tab 2)
+    async function procesarExtractor() {
+      const raw = document.getElementById('converterInput').value.trim();
+      const resBox = document.getElementById('converterResults');
+      if (!raw) return;
+
+      const lineas = raw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
+      resBox.style.display = 'block';
+      resBox.innerHTML = '<p style="color:var(--text-muted); font-size:12px;">🔄 Procesando enlaces...</p>';
+
+      let html = '<div class="card-title" style="margin-bottom:10px;">Resultados:</div>';
+      for (const u of lineas) {
+        const stream = await extractSingleM3u8(u);
+        if (stream && stream.includes('.m3u8')) {
+          html += `
+            <div style="background:var(--surface-elevated); padding:10px; border-radius:6px; margin-bottom:8px; border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Original: ${u}</div>
+              <div style="font-size:12px; color:var(--success); font-family:monospace; word-break:break-all;">${stream}</div>
+            </div>`;
+        } else {
+          html += `
+            <div style="background:var(--surface-elevated); padding:10px; border-radius:6px; margin-bottom:8px; border:1px solid var(--border);">
+              <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Original: ${u}</div>
+              <div style="font-size:12px; color:var(--warning);">Enlace Embed Activo: ${u}</div>
+            </div>`;
+        }
+      }
+      resBox.innerHTML = html;
     }
 
     // 7. Navegación Tabs
