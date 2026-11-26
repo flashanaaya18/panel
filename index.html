@@ -200,7 +200,8 @@
 
       <div style="display: flex; gap: 8px;">
         <button class="btn btn-success" style="flex: 1;" onclick="guardarCambiosServidor()">💾 Guardar en Supabase</button>
-        <button class="btn btn-secondary" onclick="probarVideoModal()">▶ Probar Reproductor</button>
+        <button class="btn btn-secondary" onclick="probarVideoModal()">▶ Probar</button>
+        <button class="btn btn-secondary" onclick="abrirEnVentanaNueva()" title="Abrir en pestaña nueva">↗ Abrir</button>
       </div>
     </div>
   </div>
@@ -467,8 +468,8 @@
       return anyMatch ? anyMatch[0] : null;
     }
 
-    // Fetch con AbortController estricto (máximo 3.5 segundos por intento)
-    async function fetchConTimeout(url, timeoutMs = 3500) {
+    // Fetch con AbortController ultra rápido (máximo 2 segundos por intento)
+    async function fetchConTimeout(url, timeoutMs = 2000) {
       const controller = new AbortController();
       const id = setTimeout(() => controller.abort(), timeoutMs);
       try {
@@ -483,19 +484,18 @@
     }
 
     async function fetchHtmlWithCorsBypass(url) {
-      // 1. Intento directo rápido
-      const directo = await fetchConTimeout(url, 2000);
+      // 1. Intento directo rápido (1.2s)
+      const directo = await fetchConTimeout(url, 1200);
       if (directo) return directo;
 
-      // 2. Puentes CORS con timeout individual estricto
+      // 2. Puentes CORS rápidos con timeout estricto
       const proxies = [
         u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`,
-        u => `https://corsproxy.io/?${encodeURIComponent(u)}`
+        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
       ];
 
       for (const pFn of proxies) {
-        const txt = await fetchConTimeout(pFn(url), 3500);
+        const txt = await fetchConTimeout(pFn(url), 2200);
         if (txt) return txt;
       }
       return null;
@@ -511,7 +511,6 @@
       if (code) {
         if (clean.includes('vidhide') || clean.includes('morencius')) {
           candidates.push(`https://morencius.com/embed/${code}`);
-          candidates.push(`https://vidhide.com/embed/${code}`);
         } else if (clean.includes('streamwish') || clean.includes('hglink')) {
           candidates.push(`https://embedwish.com/e/${code}`);
         }
@@ -543,38 +542,42 @@
       if (!orig) orig = document.getElementById('modalUrlInput').value.trim();
       if (!orig) return;
 
-      // Si no estaba en original, ponerlo en original
       document.getElementById('modalOriginalInput').value = orig;
 
       const btn = document.getElementById('btnActivarM3u8');
       const msg = document.getElementById('activarMsg');
 
       btn.disabled = true;
-      btn.innerHTML = '🔄 Obteniendo stream...';
+      btn.innerHTML = '🔄 Comprobando stream...';
       msg.style.display = 'block';
-      msg.innerHTML = '<span style="color:#00B4D8;">Buscando .m3u8 directo...</span>';
+      msg.innerHTML = '<span style="color:#00B4D8;">Buscando .m3u8 fresco...</span>';
 
       try {
         const stream = await extractSingleM3u8(orig);
         if (stream && stream.includes('.m3u8')) {
           document.getElementById('modalUrlInput').value = stream;
-          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡.m3u8 extraído con éxito! Listo para reproducir y guardar.</span>';
+          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡.m3u8 extraído con éxito! Cargado en reproductor. Haz clic en Guardar.</span>';
           probarVideoModal();
         } else {
-          // El servidor tiene Cloudflare en navegadores: usamos el embed activo para que el usuario pueda reproducir
+          // Servidor con protección Cloudflare en proxies web: cargamos el embed en el visor para reproducción inmediata
           if (!document.getElementById('modalUrlInput').value) {
             document.getElementById('modalUrlInput').value = orig;
           }
-          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚡ Servidor activo vía Embed. Se cargó directamente en el visor para reproducción instantánea.</span>';
+          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚡ Servidor activo vía Embed. Se cargó directamente en el visor de arriba para reproducir.</span>';
           probarVideoModal();
         }
       } catch (err) {
-        msg.innerHTML = '<span style="color:var(--warning);">Enlace listo para reproducción en visor embed.</span>';
+        msg.innerHTML = '<span style="color:var(--warning);">⚡ Enlace listo para reproducir en el visor de arriba.</span>';
         probarVideoModal();
       } finally {
         btn.disabled = false;
-        actualizarBotonActivar();
+        btn.innerHTML = '⚡ Activar de Nuevo (Hacer .m3u8)';
       }
+    }
+
+    function abrirEnVentanaNueva() {
+      const url = (document.getElementById('modalUrlInput').value || document.getElementById('modalOriginalInput').value || '').trim();
+      if (url) window.open(url, '_blank');
     }
 
     function cerrarModal() {
