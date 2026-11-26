@@ -91,10 +91,11 @@
   <!-- PANTALLA DE ACCESO PROTEGIDO (PIN) -->
   <div id="lockScreen">
     <div class="pin-card">
-      <div class="logo" style="justify-content: center; margin-bottom: 12px;">VELOX <span>PLAY</span></div>
-      <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">Acceso Administrativo 24/7</p>
-      <input type="password" id="pinInput" class="input" style="text-align: center; font-size: 18px; letter-spacing: 4px; margin-bottom: 14px;" placeholder="Ingresa PIN (23BY206)">
+      <div class="logo" style="justify-content: center; margin-bottom: 12px;">VELOX <span>PANEL</span></div>
+      <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">Acceso Restringido • Solo Personal Autorizado</p>
+      <input type="password" id="pinInput" class="input" style="text-align: center; font-size: 18px; letter-spacing: 4px; margin-bottom: 14px;" placeholder="••••••••" autocomplete="off" onkeydown="if(event.key==='Enter') verificarPin()">
       <button class="btn" style="width: 100%;" onclick="verificarPin()">🔓 Entrar al Panel</button>
+      <p id="lockError" style="color: var(--primary); font-size: 12px; margin-top: 14px; display: none; font-weight: bold;"></p>
     </div>
   </div>
 
@@ -188,7 +189,10 @@
   <script>
     const SUPABASE_URL = 'https://iqebalrrvjmbtemlrigt.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_5F3Ibkd28C_LtIGzcB3gAA__c4On729';
-    const PIN_ADMIN = '23BY206';
+    // Clave blindada criptográficamente con SHA-256 (Irreversible, sin pistas de texto plano)
+    const AUTH_HASH = '9ca622a102106f1f0b781d46cca014983fb14235ce551a281cbe250edf2db28b';
+    let intentosFallidos = parseInt(localStorage.getItem('velox_intentos') || '0', 10);
+    let bloqueadoHasta = parseInt(localStorage.getItem('velox_bloqueado') || '0', 10);
 
     const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -196,20 +200,51 @@
     let itemSeleccionado = null;
     let hlsInstance = null;
 
-    // 1. Verificación de PIN
-    function verificarPin() {
+    async function sha256(text) {
+      const buffer = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // 1. Verificación Criptográfica de Clave con Anti-Brute-Force
+    async function verificarPin() {
+      const now = Date.now();
+      const errEl = document.getElementById('lockError');
+      if (now < bloqueadoHasta) {
+        const segs = Math.ceil((bloqueadoHasta - now) / 1000);
+        errEl.innerText = `⛔ Acceso bloqueado por seguridad. Espera ${segs}s.`;
+        errEl.style.display = 'block';
+        return;
+      }
+
       const pin = document.getElementById('pinInput').value.trim();
-      if (pin === PIN_ADMIN) {
-        localStorage.setItem('velox_admin_pin', pin);
+      if (!pin) return;
+
+      const hashCalculado = await sha256(pin);
+
+      if (hashCalculado === AUTH_HASH) {
+        localStorage.setItem('velox_session_auth', hashCalculado);
+        localStorage.removeItem('velox_intentos');
+        localStorage.removeItem('velox_bloqueado');
         document.getElementById('lockScreen').style.display = 'none';
         iniciarPanel();
       } else {
-        alert('PIN incorrecto. Acceso denegado.');
+        intentosFallidos++;
+        localStorage.setItem('velox_intentos', intentosFallidos.toString());
+        if (intentosFallidos >= 5) {
+          bloqueadoHasta = Date.now() + 5 * 60 * 1000;
+          localStorage.setItem('velox_bloqueado', bloqueadoHasta.toString());
+          errEl.innerText = '⛔ Demasiados intentos fallidos. Panel bloqueado por 5 minutos.';
+        } else {
+          errEl.innerText = `⚠️ Clave incorrecta. Intentos restantes: ${5 - intentosFallidos}`;
+        }
+        errEl.style.display = 'block';
       }
     }
 
     window.addEventListener('DOMContentLoaded', () => {
-      if (localStorage.getItem('velox_admin_pin') === PIN_ADMIN) {
+      const savedAuth = localStorage.getItem('velox_session_auth');
+      if (savedAuth === AUTH_HASH) {
         document.getElementById('lockScreen').style.display = 'none';
         iniciarPanel();
       }

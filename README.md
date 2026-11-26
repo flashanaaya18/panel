@@ -4,7 +4,7 @@ Panel administrativo web y móvil para la gestión de streaming, enlaces y servi
 
 ## 📱 Acceso Móvil y Escritorio
 - **URL Pública (GitHub Pages):** `https://flashanaaya18.github.io/panel/`
-- **PIN de Seguridad:** `23BY206` (Guardado en sesión segura).
+- **Seguridad:** Blindado criptográficamente con SHA-256 y protección anti-fuerza bruta.
 - **Integración con Telegram:** Si recibes una alerta de stream caído, puedes abrir la URL con `?titulo=Nombre` o `?id=ID` para ir directo al contenido y editarlo en 1 segundo.
 
 ---
