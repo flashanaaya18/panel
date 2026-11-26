@@ -455,6 +455,33 @@
       return anyMatch ? anyMatch[0] : null;
     }
 
+    async function fetchHtmlWithCorsBypass(url) {
+      // 1. Intento directo
+      try {
+        const r = await fetch(url, { headers: { 'Accept': '*/*' } });
+        if (r && r.ok) return await r.text();
+      } catch (_) {}
+
+      // 2. Puentes CORS para que el navegador móvil/PC en GitHub Pages pueda leer el HTML sin bloqueo
+      const proxies = [
+        u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+        u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
+      ];
+
+      for (const pFn of proxies) {
+        try {
+          const pUrl = pFn(url);
+          const r = await fetch(pUrl).catch(() => null);
+          if (r && r.ok) {
+            const txt = await r.text();
+            if (txt && txt.length > 50) return txt;
+          }
+        } catch (_) {}
+      }
+      return null;
+    }
+
     async function extractSingleM3u8(rawUrl) {
       let clean = rawUrl.trim();
       if (clean.includes('.m3u8')) return clean;
@@ -474,9 +501,10 @@
       for (const testUrl of candidates) {
         try {
           const uObj = new URL(testUrl);
-          const res = await fetch(testUrl, { headers: { 'Accept': '*/*' } }).catch(() => null);
-          if (!res || !res.ok) continue;
-          const text = await res.text();
+          const text = await fetchHtmlWithCorsBypass(testUrl);
+          if (!text) continue;
+          if (text.includes('Cloudflare') && text.includes('blocked')) continue;
+
           const unpacked = unpackDeanEdwards(text);
           if (unpacked) {
             const stream = extractStreamFromUnpacked(unpacked, uObj.origin);
@@ -496,24 +524,21 @@
       const msg = document.getElementById('activarMsg');
 
       btn.disabled = true;
-      btn.innerHTML = '🔄 Sacando nuevo .m3u8 fresco...';
+      btn.innerHTML = '🔄 Obteniendo .m3u8 fresco...';
       msg.style.display = 'block';
-      msg.innerHTML = '<span style="color:#FFA502;">Conectando con el servidor de origen...</span>';
+      msg.innerHTML = '<span style="color:#FFA502;">Conectando con el servidor sin bloqueo de CORS...</span>';
 
       try {
         const stream = await extractSingleM3u8(orig);
-        if (stream) {
+        if (stream && stream.includes('.m3u8')) {
           document.getElementById('modalUrlInput').value = stream;
-          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡Nuevo .m3u8 obtenido! Haz clic abajo en "Guardar en Supabase".</span>';
+          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡Nuevo .m3u8 extraído con éxito! Haz clic abajo en "Guardar en Supabase".</span>';
           probarVideoModal();
         } else {
-          document.getElementById('modalUrlInput').value = orig;
-          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚠️ Asignado enlace oficial directo. Pulsa "Guardar en Supabase".</span>';
-          probarVideoModal();
+          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚠️ El servidor de video tiene protección activa o no respondió el stream. Puedes mantener el enlace base o probar otro servidor.</span>';
         }
       } catch (err) {
-        document.getElementById('modalUrlInput').value = orig;
-        msg.innerHTML = '<span>Enlace listo. Pulsa "Guardar en Supabase".</span>';
+        msg.innerHTML = '<span style="color:var(--primary);">Error en la conexión con el servidor.</span>';
       } finally {
         btn.disabled = false;
         actualizarBotonActivar();
