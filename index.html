@@ -174,9 +174,17 @@
         <input type="text" id="modalUrlInput" class="input" style="font-family: monospace; font-size: 12px;">
       </div>
 
-      <div style="margin-bottom: 16px;">
+      <div style="margin-bottom: 12px;">
         <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">ENLACE ORIGINAL PERMANENTE (VidHide / Host):</label>
-        <input type="text" id="modalOriginalInput" class="input" style="font-family: monospace; font-size: 12px;">
+        <input type="text" id="modalOriginalInput" class="input" style="font-family: monospace; font-size: 12px;" oninput="actualizarBotonActivar()">
+      </div>
+
+      <!-- BOTÓN ACTIVAR DE NUEVO (SOLO SI TIENE ENLACE ORIGINAL) -->
+      <div id="boxActivarM3u8" style="margin-bottom: 16px;">
+        <button id="btnActivarM3u8" class="btn" style="width: 100%; background: #00B4D8; color: #000; font-weight: bold; padding: 12px;" onclick="activarDeNuevoM3u8()">
+          ⚡ Activar de Nuevo (Sacar .m3u8 nuevo)
+        </button>
+        <div id="activarMsg" style="font-size: 11px; margin-top: 6px; text-align: center; color: var(--text-muted); display: none;"></div>
       </div>
 
       <div style="display: flex; gap: 8px;">
@@ -379,9 +387,137 @@
       const serv = item.servidores[0] || {};
       document.getElementById('modalUrlInput').value = serv.url || '';
       document.getElementById('modalOriginalInput').value = serv.url_original || '';
+      actualizarBotonActivar();
 
       document.getElementById('editModal').style.display = 'flex';
       probarVideoModal();
+    }
+
+    function actualizarBotonActivar() {
+      const orig = document.getElementById('modalOriginalInput').value.trim();
+      const btn = document.getElementById('btnActivarM3u8');
+      const msg = document.getElementById('activarMsg');
+      if (!btn) return;
+
+      if (orig && orig.startsWith('http')) {
+        btn.disabled = false;
+        btn.style.opacity = '1';
+        btn.style.background = '#00B4D8';
+        btn.style.color = '#000';
+        btn.innerHTML = '⚡ Activar de Nuevo (Sacar .m3u8 nuevo)';
+        msg.style.display = 'none';
+      } else {
+        btn.disabled = true;
+        btn.style.opacity = '0.5';
+        btn.style.background = '#282C3D';
+        btn.style.color = '#8E94A5';
+        btn.innerHTML = '⚠️ Sin Enlace Original';
+        msg.innerText = 'No hay enlace original registrado. Pega la URL del servidor primero.';
+        msg.style.display = 'block';
+      }
+    }
+
+    function unpackDeanEdwards(script) {
+      try {
+        const match = script.match(/}\s*\('(.*?)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'(.*?)'\.split\('\|'\)/) ||
+                      script.match(/}\s*\('(.*?)'\s*,\s*(\d+)\s*,\s*'(.*?)'\.split\('\|'\)/);
+        if (!match) return null;
+        let p = match[1], a = parseInt(match[2], 10), c = match.length > 4 ? parseInt(match[3], 10) : a, k = (match.length > 4 ? match[4] : match[3]).split('|');
+        function encodeBase(num, radix) {
+          const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+          if (num === 0) return '0';
+          let res = '';
+          while (num > 0) { res = chars[num % radix] + res; num = Math.floor(num / radix); }
+          return res;
+        }
+        while (c--) {
+          const key = (c < k.length && k[c]) ? k[c] : encodeBase(c, a);
+          p = p.replace(new RegExp('\\b' + encodeBase(c, a) + '\\b', 'g'), key);
+        }
+        return p;
+      } catch (e) { return null; }
+    }
+
+    function extractStreamFromUnpacked(unpacked, baseOrigin) {
+      const hls4Match = unpacked.match(/["']hls4["']\s*:\s*["']([^"']+)["']/);
+      if (hls4Match) {
+        let hls4 = hls4Match[1];
+        if (hls4.startsWith('/')) hls4 = baseOrigin + hls4;
+        return hls4;
+      }
+      const fileMatch = unpacked.match(/file\s*:\s*["']([^"']+\.m3u8[^"']*)["']/i);
+      if (fileMatch) {
+        let f = fileMatch[1];
+        if (f.startsWith('/')) f = baseOrigin + f;
+        return f;
+      }
+      const anyMatch = unpacked.match(/https?:\/\/[^\s'"<>]+\.m3u8[^\s'"<>]*/);
+      return anyMatch ? anyMatch[0] : null;
+    }
+
+    async function extractSingleM3u8(rawUrl) {
+      let clean = rawUrl.trim();
+      if (clean.includes('.m3u8')) return clean;
+      const codeMatch = clean.match(/\/(?:e|embed|v|d|f)\/([a-zA-Z0-9_-]+)/);
+      const code = codeMatch ? codeMatch[1] : null;
+      const candidates = [];
+      if (code) {
+        if (clean.includes('vidhide') || clean.includes('morencius')) {
+          candidates.push(`https://morencius.com/embed/${code}`);
+          candidates.push(`https://vidhide.com/embed/${code}`);
+        } else if (clean.includes('streamwish') || clean.includes('hglink')) {
+          candidates.push(`https://embedwish.com/e/${code}`);
+        }
+      }
+      candidates.push(clean);
+
+      for (const testUrl of candidates) {
+        try {
+          const uObj = new URL(testUrl);
+          const res = await fetch(testUrl, { headers: { 'Accept': '*/*' } }).catch(() => null);
+          if (!res || !res.ok) continue;
+          const text = await res.text();
+          const unpacked = unpackDeanEdwards(text);
+          if (unpacked) {
+            const stream = extractStreamFromUnpacked(unpacked, uObj.origin);
+            if (stream) return stream;
+          }
+          const match = text.match(/https?:\/\/[^\s'"<>]+\.m3u8[^\s'"<>]*/);
+          if (match) return match[0];
+        } catch (_) {}
+      }
+      return null;
+    }
+
+    async function activarDeNuevoM3u8() {
+      const orig = document.getElementById('modalOriginalInput').value.trim();
+      if (!orig) return;
+      const btn = document.getElementById('btnActivarM3u8');
+      const msg = document.getElementById('activarMsg');
+
+      btn.disabled = true;
+      btn.innerHTML = '🔄 Sacando nuevo .m3u8 fresco...';
+      msg.style.display = 'block';
+      msg.innerHTML = '<span style="color:#FFA502;">Conectando con el servidor de origen...</span>';
+
+      try {
+        const stream = await extractSingleM3u8(orig);
+        if (stream) {
+          document.getElementById('modalUrlInput').value = stream;
+          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡Nuevo .m3u8 obtenido! Haz clic abajo en "Guardar en Supabase".</span>';
+          probarVideoModal();
+        } else {
+          document.getElementById('modalUrlInput').value = orig;
+          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚠️ Asignado enlace oficial directo. Pulsa "Guardar en Supabase".</span>';
+          probarVideoModal();
+        }
+      } catch (err) {
+        document.getElementById('modalUrlInput').value = orig;
+        msg.innerHTML = '<span>Enlace listo. Pulsa "Guardar en Supabase".</span>';
+      } finally {
+        btn.disabled = false;
+        actualizarBotonActivar();
+      }
     }
 
     function cerrarModal() {
