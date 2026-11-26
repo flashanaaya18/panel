@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Velox Play - Panel de Control 24/7</title>
+  <meta name="theme-color" content="#0D0E12">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+  <style>
+    :root {
+      --bg: #0D0E12;
+      --surface: #151822;
+      --surface-elevated: #1E2230;
+      --primary: #E50914;
+      --primary-hover: #F40612;
+      --cyan: #00B4D8;
+      --success: #2ED573;
+      --warning: #FFA502;
+      --text: #FFFFFF;
+      --text-muted: #8E94A5;
+      --border: #282C3D;
+      --radius: 10px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: var(--bg); color: var(--text); padding-bottom: 60px; min-height: 100vh; }
+    
+    /* Top Bar */
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+    .logo { font-size: 18px; font-weight: 900; letter-spacing: 1.5px; display: flex; align-items: center; gap: 8px; }
+    .logo span { color: var(--primary); }
+    .status-pill { display: flex; align-items: center; gap: 6px; font-size: 11px; background: rgba(46, 213, 115, 0.15); color: var(--success); padding: 4px 10px; border-radius: 20px; font-weight: bold; border: 1px solid rgba(46, 213, 115, 0.3); }
+    .status-dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; box-shadow: 0 0 6px var(--success); }
+
+    /* Navigation Tabs */
+    .tabs-nav { display: flex; background: var(--surface); padding: 6px 14px; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+    .tab-btn { background: transparent; border: none; color: var(--text-muted); padding: 10px 14px; font-size: 13px; font-weight: bold; border-radius: 8px; cursor: pointer; white-space: nowrap; transition: 0.2s; display: flex; align-items: center; gap: 6px; }
+    .tab-btn.active { background: var(--surface-elevated); color: #fff; border: 1px solid var(--border); }
+    .tab-btn.active span { color: var(--primary); }
+
+    .container { max-width: 900px; margin: 0 auto; padding: 16px; }
+
+    /* Cards */
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
+    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+    .card-title { font-size: 15px; font-weight: bold; color: #fff; display: flex; align-items: center; gap: 8px; }
+
+    /* Search & Filters */
+    .search-box { display: flex; gap: 8px; margin-bottom: 14px; }
+    .input { width: 100%; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: #fff; font-size: 14px; outline: none; }
+    .input:focus { border-color: var(--cyan); }
+    textarea.input { font-family: monospace; font-size: 12px; resize: vertical; min-height: 120px; }
+
+    .chips-filter { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
+    .chip { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
+    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: bold; }
+
+    /* Media List Items */
+    .media-item { display: flex; gap: 12px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; align-items: center; transition: 0.2s; }
+    .media-item:hover { border-color: var(--cyan); }
+    .media-poster { width: 48px; height: 72px; object-fit: cover; border-radius: 6px; background: #000; flex-shrink: 0; }
+    .media-info { flex: 1; min-width: 0; }
+    .media-title { font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .media-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; display: flex; gap: 8px; align-items: center; }
+    .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
+    .badge-ok { background: rgba(46, 213, 115, 0.2); color: var(--success); }
+    .badge-warn { background: rgba(255, 165, 2, 0.2); color: var(--warning); }
+    .badge-err { background: rgba(229, 9, 20, 0.2); color: var(--primary); }
+
+    .btn { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: 0.2s; }
+    .btn:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--surface-elevated); border: 1px solid var(--border); color: #fff; }
+    .btn-success { background: #239452; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
+
+    /* Modal */
+    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
+    .modal-content { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 20px; }
+    
+    /* Video Preview */
+    video { width: 100%; height: 220px; background: #000; border-radius: 8px; margin-bottom: 12px; }
+
+    /* PIN Lock Screen */
+    #lockScreen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
+    .pin-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 32px 24px; width: 100%; max-width: 360px; text-align: center; }
+  </style>
+</head>
+<body>
+
+  <!-- PANTALLA DE ACCESO PROTEGIDO (PIN) -->
+  <div id="lockScreen">
+    <div class="pin-card">
+      <div class="logo" style="justify-content: center; margin-bottom: 12px;">VELOX <span>PLAY</span></div>
+      <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">Acceso Administrativo 24/7</p>
+      <input type="password" id="pinInput" class="input" style="text-align: center; font-size: 18px; letter-spacing: 4px; margin-bottom: 14px;" placeholder="Ingresa PIN (23BY206)">
+      <button class="btn" style="width: 100%;" onclick="verificarPin()">🔓 Entrar al Panel</button>
+    </div>
+  </div>
+
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="logo">VELOX <span>PANEL</span></div>
+    <div class="status-pill"><div class="status-dot"></div> SUPABASE 24/7</div>
+  </div>
+
+  <!-- NAVEGACIÓN TABS -->
+  <div class="tabs-nav">
+    <button class="tab-btn active" onclick="setTab('catalogo')">📋 <span>Catálogo</span></button>
+    <button class="tab-btn" onclick="setTab('extractor')">⚡ <span>Conversor .m3u8</span></button>
+    <button class="tab-btn" onclick="setTab('alertas')">🚨 <span>Reportes</span></button>
+  </div>
+
+  <div class="container">
+
+    <!-- TAB 1: CATÁLOGO Y RENOVACIÓN -->
+    <div id="tabCatalogo">
+      <div class="search-box">
+        <input type="text" id="searchInput" class="input" placeholder="Buscar por título (ej. Loco México Mágico)..." oninput="filtrarCatalogo()">
+      </div>
+      
+      <div class="chips-filter">
+        <div class="chip active" onclick="setFiltro('todos', this)">Todos</div>
+        <div class="chip" onclick="setFiltro('peliculas', this)">Películas</div>
+        <div class="chip" onclick="setFiltro('series', this)">Series</div>
+        <div class="chip" onclick="setFiltro('sin_original', this)">⚠️ Sin Enlace Original</div>
+      </div>
+
+      <div id="mediaListContainer">
+        <p style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 30px;">Cargando catálogo de Supabase...</p>
+      </div>
+    </div>
+
+    <!-- TAB 2: EXTRACTOR / CONVERSOR RÁPIDO -->
+    <div id="tabExtractor" style="display: none;">
+      <div class="card">
+        <div class="card-title">⚡ Conversor Rápido a .m3u8</div>
+        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 12px;">Pega enlaces de VidHide, Streamwish o Morencius para extraer el .m3u8 nativo.</p>
+        <textarea id="converterInput" class="input" placeholder="https://morencius.com/embed/xxxx&#10;https://vidhide.com/embed/yyyy"></textarea>
+        <div style="display: flex; gap: 8px; margin-top: 10px;">
+          <button class="btn" onclick="procesarExtractor()">⚡ Convertir</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('converterInput').value=''">Limpiar</button>
+        </div>
+      </div>
+      <div id="converterResults" class="card" style="display: none;"></div>
+    </div>
+
+    <!-- TAB 3: ALERTAS Y REPORTES -->
+    <div id="tabAlertas" style="display: none;">
+      <div class="card">
+        <div class="card-title">🚨 Monitor de Reproducción en Vivo</div>
+        <p style="color: var(--text-muted); font-size: 12px;">Reportes recibidos desde la App Móvil, TV o Web.</p>
+        <div id="alertasList" style="margin-top: 14px;">
+          <p style="color: var(--text-muted); font-size: 13px;">No hay reportes de fallas pendientes.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- MODAL DE EDICIÓN Y PRUEBA DE STREAMING -->
+  <div id="editModal" class="modal-overlay">
+    <div class="modal-content">
+      <div class="card-header">
+        <div class="card-title" id="modalTitle">Detalle de Contenido</div>
+        <button class="btn btn-secondary btn-sm" onclick="cerrarModal()">✕ Cerrar</button>
+      </div>
+
+      <video id="playerPreview" controls playsinline></video>
+
+      <div style="margin-bottom: 12px;">
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">STREAMING ACTUAL (.m3u8 o Directo):</label>
+        <input type="text" id="modalUrlInput" class="input" style="font-family: monospace; font-size: 12px;">
+      </div>
+
+      <div style="margin-bottom: 16px;">
+        <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">ENLACE ORIGINAL PERMANENTE (VidHide / Host):</label>
+        <input type="text" id="modalOriginalInput" class="input" style="font-family: monospace; font-size: 12px;">
+      </div>
+
+      <div style="display: flex; gap: 8px;">
+        <button class="btn btn-success" style="flex: 1;" onclick="guardarCambiosServidor()">💾 Guardar en Supabase</button>
+        <button class="btn btn-secondary" onclick="probarVideoModal()">▶ Probar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://iqebalrrvjmbtemlrigt.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_5F3Ibkd28C_LtIGzcB3gAA__c4On729';
+    const PIN_ADMIN = '23BY206';
+
+    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    let catalogoCompleto = [];
+    let itemSeleccionado = null;
+    let hlsInstance = null;
+
+    // 1. Verificación de PIN
+    function verificarPin() {
+      const pin = document.getElementById('pinInput').value.trim();
+      if (pin === PIN_ADMIN) {
+        localStorage.setItem('velox_admin_pin', pin);
+        document.getElementById('lockScreen').style.display = 'none';
+        iniciarPanel();
+      } else {
+        alert('PIN incorrecto. Acceso denegado.');
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      if (localStorage.getItem('velox_admin_pin') === PIN_ADMIN) {
+        document.getElementById('lockScreen').style.display = 'none';
+        iniciarPanel();
+      }
+    });
+
+    // 2. Iniciar Panel y cargar datos
+    async function iniciarPanel() {
+      await cargarCatalogo();
+      chequearParametrosUrl();
+    }
+
+    // Auto-detectar si Telegram mandó ?id=xxx o ?titulo=xxx
+    function chequearParametrosUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const query = params.get('titulo') || params.get('q');
+      const id = params.get('id');
+
+      if (query) {
+        document.getElementById('searchInput').value = query;
+        filtrarCatalogo();
+      } else if (id) {
+        const encontrado = catalogoCompleto.find(i => i.id === id);
+        if (encontrado) abrirModal(encontrado);
+      }
+    }
+
+    // 3. Cargar Películas y Series de Supabase
+    async function cargarCatalogo() {
+      try {
+        const [pelsRes, sersRes] = await Promise.all([
+          db.from('peliculas').select('id, titulo, anio, poster_url, pelicula_servidores(*)').order('created_at', { ascending: false }).limit(200),
+          db.from('series').select('id, titulo, anio, poster_url, temporadas(id, numero, episodios(id, numero, episodio_servidores(*)))').order('created_at', { ascending: false }).limit(100)
+        ]);
+
+        const pels = (pelsRes.data || []).map(p => ({
+          ...p,
+          tipo: 'pelicula',
+          servidores: p.pelicula_servidores || []
+        }));
+
+        const sers = (sersRes.data || []).map(s => {
+          let servs = [];
+          (s.temporadas || []).forEach(t => {
+            (t.episodios || []).forEach(ep => {
+              servs.push(...(ep.episodio_servidores || []));
+            });
+          });
+          return {
+            ...s,
+            tipo: 'serie',
+            servidores: servs
+          };
+        });
+
+        catalogoCompleto = [...pels, ...sers];
+        renderizarCatalogo(catalogoCompleto);
+      } catch (err) {
+        document.getElementById('mediaListContainer').innerHTML = `<p style="color:red; text-align:center;">Error cargando datos: ${err.message}</p>`;
+      }
+    }
+
+    // 4. Renderizar Catálogo
+    function renderizarCatalogo(items) {
+      const container = document.getElementById('mediaListContainer');
+      if (items.length === 0) {
+        container.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:30px;">No se encontraron resultados.</p>';
+        return;
+      }
+
+      container.innerHTML = items.map(item => {
+        const tieneOriginal = item.servidores.some(s => s.url_original && s.url_original.trim().length > 0);
+        const tieneM3u8 = item.servidores.some(s => s.url && s.url.includes('.m3u8'));
+
+        let badgeEstado = '<span class="badge badge-warn">Sin Enlace</span>';
+        if (tieneM3u8) {
+          badgeEstado = '<span class="badge badge-ok">.M3U8 ACTIVO</span>';
+        } else if (item.servidores.length > 0) {
+          badgeEstado = '<span class="badge badge-ok">EXTERNO</span>';
+        }
+
+        const badgeOriginal = tieneOriginal
+          ? '<span class="badge badge-ok">Original ✅</span>'
+          : '<span class="badge badge-err">Falta Original ⚠️</span>';
+
+        return `
+          <div class="media-item" onclick='abrirModal(${JSON.stringify(item).replace(/'/g, "&apos;")})'>
+            <img class="media-poster" src="${item.poster_url || 'https://via.placeholder.com/100x150?text=Velox'}" onerror="this.src='https://via.placeholder.com/100x150?text=Velox'">
+            <div class="media-info">
+              <div class="media-title">${item.titulo}</div>
+              <div class="media-meta">
+                <span>${item.anio || '2026'}</span> •
+                <span style="text-transform: capitalize;">${item.tipo}</span> •
+                ${badgeEstado}
+                ${badgeOriginal}
+              </div>
+            </div>
+            <button class="btn btn-secondary btn-sm">Editar ⚙️</button>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 5. Filtrar Catálogo
+    let filtroTipo = 'todos';
+    function setFiltro(tipo, el) {
+      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+      el.classList.add('active');
+      filtroTipo = tipo;
+      filtrarCatalogo();
+    }
+
+    function filtrarCatalogo() {
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      let res = catalogoCompleto;
+
+      if (filtroTipo === 'peliculas') res = res.filter(i => i.tipo === 'pelicula');
+      if (filtroTipo === 'series') res = res.filter(i => i.tipo === 'serie');
+      if (filtroTipo === 'sin_original') res = res.filter(i => !i.servidores.some(s => s.url_original && s.url_original.trim().length > 0));
+
+      if (q.length > 0) {
+        res = res.filter(i => i.titulo.toLowerCase().includes(q));
+      }
+
+      renderizarCatalogo(res);
+    }
+
+    // 6. Modal de Edición
+    function abrirModal(item) {
+      itemSeleccionado = item;
+      document.getElementById('modalTitle').innerText = `${item.titulo} (${item.anio || ''})`;
+      
+      const serv = item.servidores[0] || {};
+      document.getElementById('modalUrlInput').value = serv.url || '';
+      document.getElementById('modalOriginalInput').value = serv.url_original || '';
+
+      document.getElementById('editModal').style.display = 'flex';
+      probarVideoModal();
+    }
+
+    function cerrarModal() {
+      const video = document.getElementById('playerPreview');
+      video.pause();
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+      document.getElementById('editModal').style.display = 'none';
+    }
+
+    function probarVideoModal() {
+      const url = document.getElementById('modalUrlInput').value.trim();
+      const video = document.getElementById('playerPreview');
+      if (!url) return;
+
+      if (hlsInstance) {
+        hlsInstance.destroy();
+        hlsInstance = null;
+      }
+
+      if (url.includes('.m3u8')) {
+        if (Hls.isSupported()) {
+          hlsInstance = new Hls();
+          hlsInstance.loadSource(url);
+          hlsInstance.attachMedia(video);
+          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => video.play().catch(() => {}));
+        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
+          video.src = url;
+          video.play().catch(() => {});
+        }
+      } else {
+        video.src = url;
+        video.play().catch(() => {});
+      }
+    }
+
+    async function guardarCambiosServidor() {
+      if (!itemSeleccionado) return;
+      const nuevaUrl = document.getElementById('modalUrlInput').value.trim();
+      const nuevaOriginal = document.getElementById('modalOriginalInput').value.trim();
+
+      try {
+        if (itemSeleccionado.tipo === 'pelicula') {
+          // Si ya existe registro de servidor, actualizar
+          const serv = itemSeleccionado.servidores[0];
+          if (serv && serv.id) {
+            await db.from('pelicula_servidores').update({
+              url: nuevaUrl,
+              url_original: nuevaOriginal
+            }).eq('id', serv.id);
+          } else {
+            await db.from('pelicula_servidores').insert({
+              pelicula_id: itemSeleccionado.id,
+              url: nuevaUrl,
+              url_original: nuevaOriginal,
+              servidor: 'VidHide',
+              idioma: 'Latino',
+              calidad: 'HD'
+            });
+          }
+        }
+        alert('✅ ¡Cambios guardados exitosamente en Supabase!');
+        cerrarModal();
+        await cargarCatalogo();
+      } catch (e) {
+        alert('Error guardando en Supabase: ' + e.message);
+      }
+    }
+
+    // 7. Navegación Tabs
+    function setTab(tab) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('tabCatalogo').style.display = 'none';
+      document.getElementById('tabExtractor').style.display = 'none';
+      document.getElementById('tabAlertas').style.display = 'none';
+
+      if (tab === 'catalogo') {
+        document.getElementById('tabCatalogo').style.display = 'block';
+        document.querySelectorAll('.tab-btn')[0].classList.add('active');
+      } else if (tab === 'extractor') {
+        document.getElementById('tabExtractor').style.display = 'block';
+        document.querySelectorAll('.tab-btn')[1].classList.add('active');
+      } else if (tab === 'alertas') {
+        document.getElementById('tabAlertas').style.display = 'block';
+        document.querySelectorAll('.tab-btn')[2].classList.add('active');
+      }
+    }
+  </script>
+</body>
+</html>
