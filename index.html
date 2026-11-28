@@ -521,7 +521,7 @@
           ? `#EXTVLCOPT:http-referrer=https://morencius.com/\n#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n${streamUrl}|Referer=https://morencius.com/\n`
           : `${streamUrl}\n`;
 
-        m3uEntry = `\n#EXTINF:-1 tvg-type="movie" tvg-name="${titulo}" tvg-logo="${poster}" group-title="🎬 PELÍCULAS | ${year}",${titulo} (${year})\n` + headers;
+        m3uEntry = `\n#EXTINF:-1 tvg-type="movie" tvg-name="${titulo}" tvg-logo="${poster}" group-title="Peliculas | ${year}",${titulo} (${year})\n` + headers;
       } else {
         streamUrl = limpiarYConvertirEnlace(document.getElementById('serieUrl').value.trim());
         if (!streamUrl) return mostrarAlerta('Ingresa el enlace del capítulo de la serie.', 'error');
@@ -536,7 +536,7 @@
           ? `#EXTVLCOPT:http-referrer=https://morencius.com/\n#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n${streamUrl}|Referer=https://morencius.com/\n`
           : `${streamUrl}\n`;
 
-        m3uEntry = `\n#EXTINF:-1 tvg-type="series" tvg-name="${titulo} ${sTag}" tvg-logo="${poster}" group-title="📺 SERIES | ${titulo} (T${temp})",${titulo} - T${temp} E${cap}: ${capTit}\n` + headers;
+        m3uEntry = `\n#EXTINF:-1 tvg-type="series" tvg-name="${titulo} ${sTag}" tvg-logo="${poster}" group-title="Series | ${titulo} (T${temp})",${titulo} - T${temp} E${cap}: ${capTit}\n` + headers;
       }
 
       const btn = document.getElementById('btnGuardar');
@@ -556,12 +556,18 @@
         if (getRes.status === 200) {
           const fileData = await getRes.json();
           sha = fileData.sha;
-          contenidoActual = decodeURIComponent(escape(atob(fileData.content)));
+          const binary = atob(fileData.content.replace(/\s/g, ''));
+          const bytes = new Uint8Array(binary.length);
+          for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+          contenidoActual = new TextDecoder('utf-8').decode(bytes);
         }
 
-        // 2. Concatenar la nueva entrada
+        // 2. Concatenar la nueva entrada sin corromper acentos ni caracteres
         const nuevoContenido = contenidoActual + m3uEntry;
-        const contenidoBase64 = btoa(unescape(encodeURIComponent(nuevoContenido)));
+        const utf8Bytes = new TextEncoder().encode(nuevoContenido);
+        let binaryStr = '';
+        for (let i = 0; i < utf8Bytes.length; i++) binaryStr += String.fromCharCode(utf8Bytes[i]);
+        const contenidoBase64 = btoa(binaryStr);
 
         // 3. Hacer commit y push directo a GitHub
         const putRes = await fetch(apiUrl, {
