@@ -395,8 +395,8 @@
       const driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
       if (driveMatch && driveMatch[1]) {
         const fileId = driveMatch[1];
-        // Enlace de streaming directo con confirmación de descarga para IPTV
-        return `https://drive.google.com/uc?export=download&confirm=t&id=${fileId}&ext=.mp4?vod=/movie/video.mp4`;
+        // Enlace de streaming directo con confirmación de descarga para IPTV (bypassa el aviso de virus de archivos grandes)
+        return `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t&ext=.mp4?vod=/movie/video.mp4`;
       }
       return url;
     }
