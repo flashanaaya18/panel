@@ -122,6 +122,10 @@
           <label class="form-label">Repositorio de Destino (propietario/repo):</label>
           <input type="text" id="ghRepo" class="input" value="flashanaaya18/iptv-pelis" onchange="guardarConfig()">
         </div>
+        <div class="form-group">
+          <label class="form-label">Clave TMDB API (Opcional, ya incluye clave activa por defecto):</label>
+          <input type="text" id="tmdbCustomKey" class="input" placeholder="9869fab7c867e72214c8628c6029ec74" onchange="guardarConfig()">
+        </div>
       </div>
     </div>
 
@@ -150,6 +154,9 @@
           <input type="text" id="inputTitulo" class="input" placeholder="Ej: Moana 2, Gladiador 2, Arcane..." onkeydown="if(event.key==='Enter') buscarEnTmdb()">
           <button class="btn btn-cyan" onclick="buscarEnTmdb()" id="btnBuscar">
             <i class="fa-solid fa-magnifying-glass"></i> Buscar
+          </button>
+          <button class="btn" style="background: var(--surface-elevated); border: 1px solid var(--border);" onclick="usarTituloManual()" title="Usar este texto directamente">
+            <i class="fa-solid fa-pen"></i> Manual
           </button>
         </div>
       </div>
@@ -225,7 +232,8 @@
   </div>
 
   <script>
-    const TMDB_API_KEY = 'e82b7eb05943b7e4efc16ff1a0ecce67';
+    const DEFAULT_TMDB_KEY = '9869fab7c867e72214c8628c6029ec74';
+    const DEFAULT_TMDB_TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiI5ODY5ZmFiN2M4NjdlNzIyMTRjODYyOGM2MDI5ZWM3NCIsIm5iZiI6MTc1OTI2NzMzMi43MDg5OTk5LCJzdWIiOiI2OGRjNGEwNDE1NWQwOWZjZGQyZGY0MTMiLCJzY29wZXMiOlsiYXBpX3JlYWQiXSwidmVyc2lvbiI6MX0._sxkF_bWFZtZOQU_8GcEa4x7TawgM_CB9zA43VzSiAY';
     let tipoActual = 'pelicula';
     let itemSeleccionado = null;
 
@@ -233,8 +241,12 @@
     window.onload = function() {
       const savedToken = localStorage.getItem('velox_gh_token') || '';
       const savedRepo = localStorage.getItem('velox_gh_repo') || 'flashanaaya18/iptv-pelis';
+      const savedTmdb = localStorage.getItem('velox_tmdb_key') || DEFAULT_TMDB_KEY;
       document.getElementById('ghToken').value = savedToken;
       document.getElementById('ghRepo').value = savedRepo;
+      if (document.getElementById('tmdbCustomKey')) {
+        document.getElementById('tmdbCustomKey').value = savedTmdb;
+      }
     };
 
     function toggleConfig() {
@@ -245,6 +257,9 @@
     function guardarConfig() {
       localStorage.setItem('velox_gh_token', document.getElementById('ghToken').value.trim());
       localStorage.setItem('velox_gh_repo', document.getElementById('ghRepo').value.trim());
+      if (document.getElementById('tmdbCustomKey')) {
+        localStorage.setItem('velox_tmdb_key', document.getElementById('tmdbCustomKey').value.trim() || DEFAULT_TMDB_KEY);
+      }
     }
 
     function cambiarTipo(tipo) {
@@ -263,7 +278,7 @@
       alert.className = 'alert alert-' + tipo;
       alert.innerHTML = msg;
       alert.style.display = 'block';
-      setTimeout(() => { alert.style.display = 'none'; }, 6000);
+      setTimeout(() => { alert.style.display = 'none'; }, 7000);
     }
 
     // 1. Buscar en TMDB automáticamente
@@ -275,13 +290,25 @@
       btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
       btn.disabled = true;
 
+      const userKey = (document.getElementById('tmdbCustomKey')?.value.trim()) || DEFAULT_TMDB_KEY;
       const endpoint = tipoActual === 'serie'
-        ? `https://api.themoviedb.org/3/search/tv?api_key=${TMDB_API_KEY}&language=es-MX&query=${encodeURIComponent(q)}`
-        : `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&language=es-MX&query=${encodeURIComponent(q)}`;
+        ? `https://api.themoviedb.org/3/search/tv?api_key=${userKey}&language=es-MX&query=${encodeURIComponent(q)}`
+        : `https://api.themoviedb.org/3/search/movie?api_key=${userKey}&language=es-MX&query=${encodeURIComponent(q)}`;
 
       try {
-        const res = await fetch(endpoint);
+        const res = await fetch(endpoint, {
+          headers: {
+            'Authorization': `Bearer ${DEFAULT_TMDB_TOKEN}`,
+            'Accept': 'application/json'
+          }
+        });
         const data = await res.json();
+        
+        if (!res.ok) {
+          mostrarAlerta(`Error TMDB (${res.status}): ${data.status_message || 'Verifica la clave de TMDB'}`, 'error');
+          return;
+        }
+
         renderResultadosTmdb(data.results || []);
       } catch (e) {
         mostrarAlerta('Error conectando a TMDB: ' + e.message, 'error');
@@ -320,16 +347,37 @@
     }
 
     function seleccionarItem(item) {
+      if (!item) return;
       itemSeleccionado = item;
       const title = item.title || item.name || '';
       const year = (item.release_date || item.first_air_date || '').substring(0, 4) || '2026';
-      const poster = item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : '';
+      let poster = item.poster_path || '';
+      if (poster && !poster.startsWith('http')) {
+        poster = `https://image.tmdb.org/t/p/w500${poster}`;
+      }
+      itemSeleccionado.resolvedPoster = poster;
 
-      document.getElementById('prevPoster').src = poster;
+      document.getElementById('prevPoster').src = poster || 'https://via.placeholder.com/200x300?text=Sin+Poster';
       document.getElementById('prevTitulo').innerText = `${title} (${year})`;
-      document.getElementById('prevMeta').innerText = `Calificación: ⭐ ${item.vote_average || '8.0'} | TMDB ID: ${item.id}`;
+      document.getElementById('prevMeta').innerText = `Calificación: ⭐ ${item.vote_average || '8.0'} | ID: ${item.id || 'Manual'}`;
       document.getElementById('prevDesc').innerText = item.overview || 'Sin descripción disponible.';
       document.getElementById('previewBox').style.display = 'flex';
+    }
+
+    function usarTituloManual() {
+      const q = document.getElementById('inputTitulo').value.trim();
+      if (!q) return mostrarAlerta('Escribe el título primero.', 'error');
+      seleccionarItem({
+        title: q,
+        name: q,
+        release_date: new Date().getFullYear().toString(),
+        first_air_date: new Date().getFullYear().toString(),
+        poster_path: '',
+        overview: 'Ingreso manual personalizado.',
+        vote_average: '8.5',
+        id: 'manual_' + Date.now()
+      });
+      mostrarAlerta(`Seleccionado manualmente: "${q}". Ahora ingresa tu enlace abajo y presiona Guardar.`, 'success');
     }
 
     // 2. Extraer .m3u8 si pegan un enlace de VidHide
@@ -373,7 +421,7 @@
 
       const titulo = itemSeleccionado.title || itemSeleccionado.name || '';
       const year = (itemSeleccionado.release_date || itemSeleccionado.first_air_date || '').substring(0, 4) || '2026';
-      const poster = itemSeleccionado.poster_path ? `https://image.tmdb.org/t/p/w500${itemSeleccionado.poster_path}` : '';
+      const poster = itemSeleccionado.resolvedPoster || (itemSeleccionado.poster_path ? (itemSeleccionado.poster_path.startsWith('http') ? itemSeleccionado.poster_path : `https://image.tmdb.org/t/p/w500${itemSeleccionado.poster_path}`) : '');
 
       let streamUrl = '';
       let m3uEntry = '';
