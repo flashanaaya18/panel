@@ -396,7 +396,7 @@
       if (driveMatch && driveMatch[1]) {
         const fileId = driveMatch[1];
         // Enlace de streaming directo con confirmación de descarga para IPTV (bypassa el aviso de virus de archivos grandes)
-        return `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t&ext=.mp4?vod=/movie/video.mp4`;
+        return `https://drive.usercontent.google.com/download?id=${fileId}&export=download&confirm=t`;
       }
       return url;
     }
