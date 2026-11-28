@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Velox Play - Panel de Control 24/7</title>
+  <title>Velox Play - Panel M3U & IPTV GitHub Studio</title>
   <meta name="theme-color" content="#0D0E12">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
   <style>
     :root {
-      --bg: #0D0E12;
-      --surface: #151822;
-      --surface-elevated: #1E2230;
+      --bg: #0B0D14;
+      --surface: #131722;
+      --surface-elevated: #1C2234;
       --primary: #E50914;
       --primary-hover: #F40612;
       --cyan: #00B4D8;
@@ -19,719 +19,444 @@
       --warning: #FFA502;
       --text: #FFFFFF;
       --text-muted: #8E94A5;
-      --border: #282C3D;
-      --radius: 10px;
+      --border: #242B42;
+      --radius: 12px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
     body { background-color: var(--bg); color: var(--text); padding-bottom: 60px; min-height: 100vh; }
-    
+
     /* Top Bar */
-    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
-    .logo { font-size: 18px; font-weight: 900; letter-spacing: 1.5px; display: flex; align-items: center; gap: 8px; }
+    .topbar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+    .logo { font-size: 20px; font-weight: 900; letter-spacing: 1.5px; display: flex; align-items: center; gap: 8px; }
     .logo span { color: var(--primary); }
-    .status-pill { display: flex; align-items: center; gap: 6px; font-size: 11px; background: rgba(46, 213, 115, 0.15); color: var(--success); padding: 4px 10px; border-radius: 20px; font-weight: bold; border: 1px solid rgba(46, 213, 115, 0.3); }
-    .status-dot { width: 8px; height: 8px; background: var(--success); border-radius: 50%; box-shadow: 0 0 6px var(--success); }
+    .tag-badge { background: rgba(0, 180, 216, 0.15); color: var(--cyan); border: 1px solid rgba(0, 180, 216, 0.3); font-size: 11px; font-weight: bold; padding: 4px 10px; border-radius: 20px; }
 
-    /* Navigation Tabs */
-    .tabs-nav { display: flex; background: var(--surface); padding: 6px 14px; gap: 8px; overflow-x: auto; border-bottom: 1px solid var(--border); }
-    .tab-btn { background: transparent; border: none; color: var(--text-muted); padding: 10px 14px; font-size: 13px; font-weight: bold; border-radius: 8px; cursor: pointer; white-space: nowrap; transition: 0.2s; display: flex; align-items: center; gap: 6px; }
+    .container { max-width: 900px; margin: 0 auto; padding: 20px 16px; }
+
+    /* Tabs */
+    .tabs { display: flex; background: var(--surface); padding: 6px; border-radius: var(--radius); gap: 6px; margin-bottom: 20px; border: 1px solid var(--border); }
+    .tab-btn { flex: 1; background: transparent; border: none; color: var(--text-muted); padding: 12px; font-size: 14px; font-weight: bold; border-radius: 8px; cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px; }
     .tab-btn.active { background: var(--surface-elevated); color: #fff; border: 1px solid var(--border); }
-    .tab-btn.active span { color: var(--primary); }
-
-    .container { max-width: 900px; margin: 0 auto; padding: 16px; }
+    .tab-btn.active i { color: var(--primary); }
 
     /* Cards */
-    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 16px; }
-    .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
-    .card-title { font-size: 15px; font-weight: bold; color: #fff; display: flex; align-items: center; gap: 8px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; margin-bottom: 20px; }
+    .card-title { font-size: 16px; font-weight: bold; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; color: #fff; }
+    .card-title i { color: var(--primary); }
 
-    /* Search & Filters */
-    .search-box { display: flex; gap: 8px; margin-bottom: 14px; }
-    .input { width: 100%; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 10px 14px; color: #fff; font-size: 14px; outline: none; }
+    /* Inputs */
+    .form-group { margin-bottom: 16px; }
+    .form-label { display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px; }
+    .input-row { display: flex; gap: 8px; }
+    .input { width: 100%; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; color: #fff; font-size: 14px; outline: none; transition: 0.2s; }
     .input:focus { border-color: var(--cyan); }
-    textarea.input { font-family: monospace; font-size: 12px; resize: vertical; min-height: 120px; }
+    textarea.input { resize: vertical; min-height: 80px; }
 
-    .chips-filter { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px; }
-    .chip { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 20px; padding: 5px 12px; font-size: 12px; color: var(--text-muted); cursor: pointer; white-space: nowrap; }
-    .chip.active { background: var(--primary); color: #fff; border-color: var(--primary); font-weight: bold; }
-
-    /* Media List Items */
-    .media-item { display: flex; gap: 12px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 8px; padding: 10px; margin-bottom: 10px; align-items: center; transition: 0.2s; }
-    .media-item:hover { border-color: var(--cyan); cursor: pointer; }
-    .media-poster { width: 48px; height: 72px; object-fit: cover; border-radius: 6px; background: #000; flex-shrink: 0; }
-    .media-info { flex: 1; min-width: 0; }
-    .media-title { font-size: 14px; font-weight: bold; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .media-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .badge { padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: bold; text-transform: uppercase; }
-    .badge-ok { background: rgba(46, 213, 115, 0.2); color: var(--success); }
-    .badge-warn { background: rgba(255, 165, 2, 0.2); color: var(--warning); }
-    .badge-err { background: rgba(229, 9, 20, 0.2); color: var(--primary); }
-
-    .btn { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 10px 16px; font-size: 13px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: 0.2s; }
+    /* Buttons */
+    .btn { background: var(--primary); color: #fff; border: none; border-radius: 8px; padding: 12px 20px; font-size: 14px; font-weight: bold; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: 0.2s; white-space: nowrap; }
     .btn:hover { background: var(--primary-hover); }
-    .btn-secondary { background: var(--surface-elevated); border: 1px solid var(--border); color: #fff; }
-    .btn-success { background: #239452; }
-    .btn-sm { padding: 6px 10px; font-size: 12px; }
+    .btn-cyan { background: var(--cyan); color: #000; }
+    .btn-cyan:hover { background: #38bdf8; }
+    .btn-github { background: #238636; }
+    .btn-github:hover { background: #2ea043; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    /* Modal */
-    .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); backdrop-filter: blur(4px); display: none; align-items: center; justify-content: center; z-index: 1000; padding: 16px; }
-    .modal-content { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; width: 100%; max-width: 600px; max-height: 90vh; overflow-y: auto; padding: 20px; }
-    
-    /* Reproductor Dual (Video Nativo + Iframe Embed) */
-    .player-box { width: 100%; height: 250px; background: #000; border-radius: 8px; margin-bottom: 14px; position: relative; overflow: hidden; border: 1px solid var(--border); }
-    .player-box video { width: 100%; height: 100%; object-fit: contain; }
-    .player-box iframe { width: 100%; height: 100%; border: none; }
-    .player-placeholder { width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--text-muted); font-size: 13px; gap: 8px; text-align: center; padding: 20px; }
+    /* TMDB Suggestions */
+    .tmdb-results { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 10px; margin-top: 10px; }
+    .tmdb-card { background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 8px; width: 120px; flex-shrink: 0; padding: 6px; cursor: pointer; transition: 0.2s; text-align: center; }
+    .tmdb-card:hover { border-color: var(--cyan); transform: translateY(-3px); }
+    .tmdb-card img { width: 100%; height: 150px; object-fit: cover; border-radius: 6px; background: #000; }
+    .tmdb-card-title { font-size: 11px; font-weight: bold; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tmdb-card-year { font-size: 10px; color: var(--text-muted); }
 
-    /* PIN Lock Screen */
-    #lockScreen { position: fixed; inset: 0; background: var(--bg); display: flex; align-items: center; justify-content: center; z-index: 9999; padding: 20px; }
-    .pin-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 32px 24px; width: 100%; max-width: 360px; text-align: center; }
+    /* Preview Card */
+    .preview-box { display: flex; gap: 16px; background: var(--surface-elevated); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-top: 14px; }
+    .preview-poster { width: 70px; height: 105px; object-fit: cover; border-radius: 6px; background: #000; flex-shrink: 0; }
+    .preview-info { flex: 1; min-width: 0; }
+    .preview-title { font-size: 15px; font-weight: bold; }
+    .preview-desc { font-size: 12px; color: var(--text-muted); margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+    /* Status Alert */
+    .alert { padding: 12px 16px; border-radius: 8px; font-size: 13px; font-weight: 500; margin-bottom: 16px; display: none; }
+    .alert-success { background: rgba(46, 213, 115, 0.15); border: 1px solid var(--success); color: var(--success); }
+    .alert-error { background: rgba(229, 9, 20, 0.15); border: 1px solid var(--primary); color: #ff6b6b; }
+    .alert-info { background: rgba(0, 180, 216, 0.15); border: 1px solid var(--cyan); color: var(--cyan); }
+
+    /* GitHub Config Section */
+    .config-box { background: var(--surface-elevated); border: 1px dashed var(--border); border-radius: 10px; padding: 14px; margin-bottom: 16px; }
+    .config-toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
+    .config-content { display: none; margin-top: 14px; }
+    .config-content.open { display: block; }
   </style>
 </head>
 <body>
 
-  <!-- PANTALLA DE ACCESO PROTEGIDO (PIN) -->
-  <div id="lockScreen">
-    <div class="pin-card">
-      <div class="logo" style="justify-content: center; margin-bottom: 12px;">VELOX <span>PANEL</span></div>
-      <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 20px;">Acceso Restringido • Solo Personal Autorizado</p>
-      <input type="password" id="pinInput" class="input" style="text-align: center; font-size: 18px; letter-spacing: 4px; margin-bottom: 14px;" placeholder="••••••••" autocomplete="off" onkeydown="if(event.key==='Enter') verificarPin()">
-      <button class="btn" style="width: 100%;" onclick="verificarPin()">🔓 Entrar al Panel</button>
-      <p id="lockError" style="color: var(--primary); font-size: 12px; margin-top: 14px; display: none; font-weight: bold;"></p>
-    </div>
-  </div>
-
-  <!-- TOP BAR -->
+  <!-- Top Bar -->
   <div class="topbar">
-    <div class="logo">VELOX <span>PANEL</span></div>
-    <div class="status-pill"><div class="status-dot"></div> SUPABASE 24/7</div>
-  </div>
-
-  <!-- NAVEGACIÓN TABS -->
-  <div class="tabs-nav">
-    <button class="tab-btn active" onclick="setTab('catalogo')">📋 <span>Catálogo</span></button>
-    <button class="tab-btn" onclick="setTab('extractor')">⚡ <span>Conversor .m3u8</span></button>
-    <button class="tab-btn" onclick="setTab('alertas')">🚨 <span>Reportes</span></button>
+    <div class="logo">
+      <i class="fa-solid fa-play" style="color: var(--primary);"></i>
+      VELOX<span>PLAY</span> STUDIO
+    </div>
+    <div class="tag-badge">
+      <i class="fa-brands fa-github"></i> IPTV M3U 100%
+    </div>
   </div>
 
   <div class="container">
 
-    <!-- TAB 1: CATÁLOGO Y RENOVACIÓN -->
-    <div id="tabCatalogo">
-      <div class="search-box">
-        <input type="text" id="searchInput" class="input" placeholder="Buscar por título (ej. La guerra de los mundos)..." oninput="filtrarCatalogo()">
+    <!-- Configuración GitHub Token -->
+    <div class="config-box">
+      <div class="config-toggle" onclick="toggleConfig()">
+        <span style="font-size: 13px; font-weight: bold; display: flex; align-items: center; gap: 8px;">
+          <i class="fa-solid fa-key" style="color: var(--warning);"></i> Configuración de GitHub (Token de Subida Automática)
+        </span>
+        <i class="fa-solid fa-chevron-down" id="configIcon"></i>
       </div>
-      
-      <div class="chips-filter">
-        <div class="chip active" onclick="setFiltro('todos', this)">Todos</div>
-        <div class="chip" onclick="setFiltro('peliculas', this)">Películas</div>
-        <div class="chip" onclick="setFiltro('series', this)">Series</div>
-        <div class="chip" onclick="setFiltro('sin_original', this)">⚠️ Sin Enlace Original</div>
-      </div>
-
-      <div id="mediaListContainer">
-        <p style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 30px;">Cargando catálogo de Supabase...</p>
-      </div>
-    </div>
-
-    <!-- TAB 2: EXTRACTOR / CONVERSOR RÁPIDO -->
-    <div id="tabExtractor" style="display: none;">
-      <div class="card">
-        <div class="card-title">⚡ Conversor Rápido a .m3u8</div>
-        <p style="color: var(--text-muted); font-size: 12px; margin-bottom: 12px;">Pega enlaces de VidHide, Streamwish o Morencius para extraer el .m3u8 nativo.</p>
-        <textarea id="converterInput" class="input" placeholder="https://morencius.com/embed/xxxx&#10;https://vidhide.com/embed/yyyy"></textarea>
-        <div style="display: flex; gap: 8px; margin-top: 10px;">
-          <button class="btn" onclick="procesarExtractor()">⚡ Convertir Enlaces</button>
-          <button class="btn btn-secondary" onclick="document.getElementById('converterInput').value=''">Limpiar</button>
+      <div class="config-content" id="configContent">
+        <div class="form-group" style="margin-top: 10px;">
+          <label class="form-label">GitHub Personal Access Token (con permisos de repo):</label>
+          <input type="password" id="ghToken" class="input" placeholder="ghp_xxxxxxxxxxxxxxxxxxxx" onchange="guardarConfig()">
         </div>
-      </div>
-      <div id="converterResults" class="card" style="display: none;"></div>
-    </div>
-
-    <!-- TAB 3: ALERTAS Y REPORTES -->
-    <div id="tabAlertas" style="display: none;">
-      <div class="card">
-        <div class="card-title">🚨 Monitor de Reproducción en Vivo</div>
-        <p style="color: var(--text-muted); font-size: 12px;">Reportes recibidos desde la App Móvil, TV o Web.</p>
-        <div id="alertasList" style="margin-top: 14px;">
-          <p style="color: var(--text-muted); font-size: 13px;">No hay reportes de fallas pendientes.</p>
+        <div class="form-group">
+          <label class="form-label">Repositorio de Destino (propietario/repo):</label>
+          <input type="text" id="ghRepo" class="input" value="flashanaaya18/iptv-pelis" onchange="guardarConfig()">
         </div>
       </div>
     </div>
 
-  </div>
+    <!-- Alertas -->
+    <div class="alert" id="statusAlert"></div>
 
-  <!-- MODAL DE EDICIÓN Y PRUEBA DE STREAMING -->
-  <div id="editModal" class="modal-overlay">
-    <div class="modal-content">
-      <div class="card-header">
-        <div class="card-title" id="modalTitle">Detalle de Contenido</div>
-        <button class="btn btn-secondary btn-sm" onclick="cerrarModal()">✕ Cerrar</button>
+    <!-- Tabs: Películas vs Series -->
+    <div class="tabs">
+      <button class="tab-btn active" id="tabPelis" onclick="cambiarTipo('pelicula')">
+        <i class="fa-solid fa-film"></i> Película
+      </button>
+      <button class="tab-btn" id="tabSeries" onclick="cambiarTipo('serie')">
+        <i class="fa-solid fa-tv"></i> Serie (Temporadas y Capítulos)
+      </button>
+    </div>
+
+    <!-- Formulario Principal -->
+    <div class="card">
+      <div class="card-title">
+        <i class="fa-solid fa-wand-magic-sparkles"></i> 1. Buscar en TMDB (Póster, Título, Sinopsis y Año)
       </div>
 
-      <!-- REPRODUCTOR DUAL (VIDEO NATIVO HLS + IFRAME EMBED) -->
-      <div class="player-box" id="playerBox">
-        <video id="playerPreview" controls playsinline style="display: none;"></video>
-        <iframe id="iframePreview" style="display: none;" allow="autoplay; fullscreen; encrypted-media" allowfullscreen></iframe>
-        <div id="playerPlaceholder" class="player-placeholder">
-          <span>🎬 Listo para reproducir</span>
-          <span style="font-size: 11px; opacity: 0.7;">Se usará HLS para .m3u8 o visor seguro para enlaces embed</span>
+      <div class="form-group">
+        <label class="form-label">Escribe el Título:</label>
+        <div class="input-row">
+          <input type="text" id="inputTitulo" class="input" placeholder="Ej: Moana 2, Gladiador 2, Arcane..." onkeydown="if(event.key==='Enter') buscarEnTmdb()">
+          <button class="btn btn-cyan" onclick="buscarEnTmdb()" id="btnBuscar">
+            <i class="fa-solid fa-magnifying-glass"></i> Buscar
+          </button>
         </div>
       </div>
 
-      <div style="margin-bottom: 12px;">
-        <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">STREAMING ACTUAL (.m3u8 o Directo):</label>
-        <input type="text" id="modalUrlInput" class="input" style="font-family: monospace; font-size: 12px;" oninput="actualizarBotonActivar(); probarVideoModal();">
+      <!-- Resultados sugeridos de TMDB -->
+      <div class="tmdb-results" id="tmdbList"></div>
+
+      <!-- Preview del contenido seleccionado -->
+      <div class="preview-box" id="previewBox" style="display: none;">
+        <img id="prevPoster" class="preview-poster" src="" alt="Poster">
+        <div class="preview-info">
+          <div class="preview-title" id="prevTitulo"></div>
+          <div style="font-size: 11px; color: var(--cyan); margin-top: 2px;" id="prevMeta"></div>
+          <div class="preview-desc" id="prevDesc"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sección de Enlaces y Capítulos -->
+    <div class="card">
+      <div class="card-title">
+        <i class="fa-solid fa-link"></i> 2. Enlace de Streaming (.m3u8 o VidHide)
       </div>
 
-      <div style="margin-bottom: 12px;">
-        <label style="font-size: 11px; color: var(--text-muted); font-weight: bold;">ENLACE ORIGINAL PERMANENTE (VidHide / Embed):</label>
-        <input type="text" id="modalOriginalInput" class="input" style="font-family: monospace; font-size: 12px;" oninput="actualizarBotonActivar()">
+      <!-- MODO PELICULA -->
+      <div id="formPelicula">
+        <div class="form-group">
+          <label class="form-label">Enlace de Reproducción (Pega aquí tu .m3u8 o link VidHide):</label>
+          <div class="input-row">
+            <input type="text" id="peliUrl" class="input" placeholder="https://morencius.com/stream/.../master.m3u8 o https://vidhidepro.com/embed/...">
+            <button class="btn btn-cyan" onclick="convertirAM3u8('peliUrl')">
+              <i class="fa-solid fa-bolt"></i> Extraer .m3u8
+            </button>
+          </div>
+        </div>
       </div>
 
-      <!-- BOTÓN ACTIVAR DE NUEVO (EXTRAER M3U8 O ACTIVAR EMBED) -->
-      <div id="boxActivarM3u8" style="margin-bottom: 16px;">
-        <button id="btnActivarM3u8" class="btn" style="width: 100%; background: #00B4D8; color: #000; font-weight: bold; padding: 12px;" onclick="activarDeNuevoM3u8()">
-          ⚡ Activar de Nuevo (Hacer .m3u8)
+      <!-- MODO SERIE -->
+      <div id="formSerie" style="display: none;">
+        <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+          <div style="flex: 1;">
+            <label class="form-label">Temporada Nº:</label>
+            <input type="number" id="serieTemp" class="input" value="1" min="1">
+          </div>
+          <div style="flex: 1;">
+            <label class="form-label">Capítulo Nº:</label>
+            <input type="number" id="serieCap" class="input" value="1" min="1">
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Título del Capítulo (Opcional):</label>
+          <input type="text" id="serieCapTitulo" class="input" placeholder="Ej: El regreso">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Enlace del Capítulo (.m3u8 o VidHide):</label>
+          <div class="input-row">
+            <input type="text" id="serieUrl" class="input" placeholder="https://morencius.com/.../master.m3u8">
+            <button class="btn btn-cyan" onclick="convertirAM3u8('serieUrl')">
+              <i class="fa-solid fa-bolt"></i> Extraer .m3u8
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Botón de Envío Directo a GitHub -->
+      <div style="margin-top: 20px;">
+        <button class="btn btn-github" style="width: 100%; padding: 16px; font-size: 16px;" onclick="guardarEnGithub()" id="btnGuardar">
+          <i class="fa-brands fa-github"></i> Guardar Directo en GitHub IPTV (peliculas.m3u)
         </button>
-        <div id="activarMsg" style="font-size: 11px; margin-top: 8px; text-align: center; color: var(--text-muted); display: none; line-height: 1.4;"></div>
-      </div>
-
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-success" style="flex: 1;" onclick="guardarCambiosServidor()">💾 Guardar en Supabase</button>
-        <button class="btn btn-secondary" onclick="probarVideoModal()">▶ Probar</button>
-        <button class="btn btn-secondary" onclick="abrirEnVentanaNueva()" title="Abrir en pestaña nueva">↗ Abrir</button>
       </div>
     </div>
+
   </div>
 
   <script>
-    const SUPABASE_URL = 'https://iqebalrrvjmbtemlrigt.supabase.co';
-    const SUPABASE_KEY = 'sb_publishable_5F3Ibkd28C_LtIGzcB3gAA__c4On729';
-    // Clave blindada criptográficamente con SHA-256 (Irreversible)
-    const AUTH_HASH = '9ca622a102106f1f0b781d46cca014983fb14235ce551a281cbe250edf2db28b';
-    let intentosFallidos = parseInt(localStorage.getItem('velox_intentos') || '0', 10);
-    let bloqueadoHasta = parseInt(localStorage.getItem('velox_bloqueado') || '0', 10);
-
-    const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-
-    let catalogoCompleto = [];
+    const TMDB_API_KEY = 'e82b7eb05943b7e4efc16ff1a0ecce67';
+    let tipoActual = 'pelicula';
     let itemSeleccionado = null;
-    let hlsInstance = null;
 
-    async function sha256(text) {
-      const buffer = new TextEncoder().encode(text);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    // Cargar config guardada
+    window.onload = function() {
+      const savedToken = localStorage.getItem('velox_gh_token') || '';
+      const savedRepo = localStorage.getItem('velox_gh_repo') || 'flashanaaya18/iptv-pelis';
+      document.getElementById('ghToken').value = savedToken;
+      document.getElementById('ghRepo').value = savedRepo;
+    };
+
+    function toggleConfig() {
+      const box = document.getElementById('configContent');
+      box.classList.toggle('open');
     }
 
-    // 1. Verificación Criptográfica de Clave
-    async function verificarPin() {
-      const now = Date.now();
-      const errEl = document.getElementById('lockError');
-      if (now < bloqueadoHasta) {
-        const segs = Math.ceil((bloqueadoHasta - now) / 1000);
-        errEl.innerText = `⛔ Acceso bloqueado por seguridad. Espera ${segs}s.`;
-        errEl.style.display = 'block';
+    function guardarConfig() {
+      localStorage.setItem('velox_gh_token', document.getElementById('ghToken').value.trim());
+      localStorage.setItem('velox_gh_repo', document.getElementById('ghRepo').value.trim());
+    }
+
+    function cambiarTipo(tipo) {
+      tipoActual = tipo;
+      document.getElementById('tabPelis').classList.toggle('active', tipo === 'pelicula');
+      document.getElementById('tabSeries').classList.toggle('active', tipo === 'serie');
+      document.getElementById('formPelicula').style.display = tipo === 'pelicula' ? 'block' : 'none';
+      document.getElementById('formSerie').style.display = tipo === 'serie' ? 'block' : 'none';
+      if (document.getElementById('inputTitulo').value.trim()) {
+        buscarEnTmdb();
+      }
+    }
+
+    function mostrarAlerta(msg, tipo = 'info') {
+      const alert = document.getElementById('statusAlert');
+      alert.className = 'alert alert-' + tipo;
+      alert.innerHTML = msg;
+      alert.style.display = 'block';
+      setTimeout(() => { alert.style.display = 'none'; }, 6000);
+    }
+
+    // 1. Buscar en TMDB automáticamente
+    async function buscarEnTmdb() {
+      const q = document.getElementById('inputTitulo').value.trim();
+      if (!q) return mostrarAlerta('Escribe un título para buscar en TMDB.', 'error');
+
+      const btn = document.getElementById('btnBuscar');
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
+      btn.disabled = true;
+
+      const endpoint = tipoActual === 'serie'
+        ? `https://api.themoviedb.org/3/search/tv?api_key=${TMDB_API_KEY}&language=es-MX&query=${encodeURIComponent(q)}`
+        : `https://api.themoviedb.org/3/search/movie?api_key=${TMDB_API_KEY}&language=es-MX&query=${encodeURIComponent(q)}`;
+
+      try {
+        const res = await fetch(endpoint);
+        const data = await res.json();
+        renderResultadosTmdb(data.results || []);
+      } catch (e) {
+        mostrarAlerta('Error conectando a TMDB: ' + e.message, 'error');
+      } finally {
+        btn.innerHTML = '<i class="fa-solid fa-magnifying-glass"></i> Buscar';
+        btn.disabled = false;
+      }
+    }
+
+    function renderResultadosTmdb(items) {
+      const list = document.getElementById('tmdbList');
+      list.innerHTML = '';
+      if (!items.length) {
+        list.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); padding: 10px;">No se encontraron resultados en TMDB.</div>';
         return;
       }
 
-      const pin = document.getElementById('pinInput').value.trim();
-      if (!pin) return;
+      items.slice(0, 8).forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'tmdb-card';
+        const title = item.title || item.name || '';
+        const year = (item.release_date || item.first_air_date || '').substring(0, 4) || 'N/A';
+        const poster = item.poster_path ? `https://image.tmdb.org/t/p/w200${item.poster_path}` : 'https://via.placeholder.com/200x300?text=Sin+Poster';
 
-      const hashCalculado = await sha256(pin);
+        card.innerHTML = `
+          <img src="${poster}">
+          <div class="tmdb-card-title">${title}</div>
+          <div class="tmdb-card-year">${year}</div>
+        `;
+        card.onclick = () => seleccionarItem(item);
+        list.appendChild(card);
+      });
 
-      if (hashCalculado === AUTH_HASH) {
-        localStorage.setItem('velox_session_auth', hashCalculado);
-        localStorage.removeItem('velox_intentos');
-        localStorage.removeItem('velox_bloqueado');
-        document.getElementById('lockScreen').style.display = 'none';
-        iniciarPanel();
-      } else {
-        intentosFallidos++;
-        localStorage.setItem('velox_intentos', intentosFallidos.toString());
-        if (intentosFallidos >= 4) {
-          bloqueadoHasta = Date.now() + 60000;
-          localStorage.setItem('velox_bloqueado', bloqueadoHasta.toString());
-          errEl.innerText = '⛔ Demasiados intentos fallidos. Bloqueado 60s.';
-        } else {
-          errEl.innerText = `❌ PIN incorrecto (${4 - intentosFallidos} intentos restantes)`;
-        }
-        errEl.style.display = 'block';
-      }
+      // Seleccionar el primero por defecto
+      seleccionarItem(items[0]);
     }
 
-    window.addEventListener('DOMContentLoaded', () => {
-      const savedAuth = localStorage.getItem('velox_session_auth');
-      if (savedAuth === AUTH_HASH) {
-        document.getElementById('lockScreen').style.display = 'none';
-        iniciarPanel();
-      }
-    });
+    function seleccionarItem(item) {
+      itemSeleccionado = item;
+      const title = item.title || item.name || '';
+      const year = (item.release_date || item.first_air_date || '').substring(0, 4) || '2026';
+      const poster = item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : '';
 
-    // 2. Iniciar Panel y cargar datos
-    async function iniciarPanel() {
-      await cargarCatalogo();
-      chequearParametrosUrl();
+      document.getElementById('prevPoster').src = poster;
+      document.getElementById('prevTitulo').innerText = `${title} (${year})`;
+      document.getElementById('prevMeta').innerText = `Calificación: ⭐ ${item.vote_average || '8.0'} | TMDB ID: ${item.id}`;
+      document.getElementById('prevDesc').innerText = item.overview || 'Sin descripción disponible.';
+      document.getElementById('previewBox').style.display = 'flex';
     }
 
-    // Auto-detectar si Telegram mandó ?id=xxx o ?titulo=xxx
-    function chequearParametrosUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const query = params.get('titulo') || params.get('q');
-      const id = params.get('id');
+    // 2. Extraer .m3u8 si pegan un enlace de VidHide
+    async function convertirAM3u8(inputId) {
+      const el = document.getElementById(inputId);
+      const url = el.value.trim();
+      if (!url) return mostrarAlerta('Ingresa un enlace primero.', 'error');
+      if (url.includes('.m3u8')) return mostrarAlerta('¡Ya es un enlace .m3u8!', 'success');
 
-      if (query) {
-        document.getElementById('searchInput').value = query;
-        filtrarCatalogo();
-      } else if (id) {
-        const encontrado = catalogoCompleto.find(i => i.id === id);
-        if (encontrado) abrirModal(encontrado);
-      }
-    }
+      mostrarAlerta('Extrayendo streaming .m3u8...', 'info');
 
-    // 3. Cargar Películas y Series de Supabase
-    async function cargarCatalogo() {
       try {
-        const [pelsRes, sersRes] = await Promise.all([
-          db.from('peliculas').select('id, titulo, anio, poster_url, pelicula_servidores(*)').order('created_at', { ascending: false }).limit(200),
-          db.from('series').select('id, titulo, anio, poster_url, temporadas(id, numero, episodios(id, numero, episodio_servidores(*)))').order('created_at', { ascending: false }).limit(100)
-        ]);
+        // Consultar extractor ligero
+        const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
+        const html = await res.text();
+        const m3u8Match = html.match(/https?:\/\/[^\s'"<>]+\.m3u8[^\s'"<>]*/);
+        if (m3u8Match) {
+          el.value = m3u8Match[0];
+          mostrarAlerta('¡Enlace .m3u8 extraído con éxito!', 'success');
+        } else {
+          mostrarAlerta('No se pudo auto-extraer el .m3u8. Puedes usarlo directo o colocar el .m3u8 manualmente.', 'info');
+        }
+      } catch (e) {
+        mostrarAlerta('No se pudo convertir automáticamente, se usará el enlace tal como está.', 'info');
+      }
+    }
 
-        const pels = (pelsRes.data || []).map(p => ({
-          ...p,
-          tipo: 'pelicula',
-          servidores: p.pelicula_servidores || []
-        }));
+    // 3. Guardar directamente en GitHub IPTV (peliculas.m3u)
+    async function guardarEnGithub() {
+      const token = document.getElementById('ghToken').value.trim();
+      const repo = document.getElementById('ghRepo').value.trim();
 
-        const sers = (sersRes.data || []).map(s => {
-          let servs = [];
-          (s.temporadas || []).forEach(t => {
-            (t.episodios || []).forEach(ep => {
-              servs.push(...(ep.episodio_servidores || []));
-            });
-          });
-          return {
-            ...s,
-            tipo: 'serie',
-            servidores: servs
-          };
+      if (!token) {
+        toggleConfig();
+        return mostrarAlerta('Por favor ingresa tu GitHub Personal Access Token arriba para poder guardar.', 'error');
+      }
+
+      if (!itemSeleccionado) {
+        return mostrarAlerta('Busca y selecciona una película o serie de TMDB primero.', 'error');
+      }
+
+      const titulo = itemSeleccionado.title || itemSeleccionado.name || '';
+      const year = (itemSeleccionado.release_date || itemSeleccionado.first_air_date || '').substring(0, 4) || '2026';
+      const poster = itemSeleccionado.poster_path ? `https://image.tmdb.org/t/p/w500${itemSeleccionado.poster_path}` : '';
+
+      let streamUrl = '';
+      let m3uEntry = '';
+
+      if (tipoActual === 'pelicula') {
+        streamUrl = document.getElementById('peliUrl').value.trim();
+        if (!streamUrl) return mostrarAlerta('Ingresa el enlace de la película.', 'error');
+
+        m3uEntry = `\n#EXTINF:-1 tvg-type="movie" tvg-name="${titulo}" tvg-logo="${poster}" group-title="🎬 PELÍCULAS | ${year}",${titulo} (${year})\n` +
+                   `#EXTVLCOPT:http-referrer=https://morencius.com/\n` +
+                   `#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n` +
+                   `${streamUrl}|Referer=https://morencius.com/\n`;
+      } else {
+        streamUrl = document.getElementById('serieUrl').value.trim();
+        if (!streamUrl) return mostrarAlerta('Ingresa el enlace del capítulo de la serie.', 'error');
+
+        const temp = document.getElementById('serieTemp').value || '1';
+        const cap = document.getElementById('serieCap').value || '1';
+        const capTit = document.getElementById('serieCapTitulo').value.trim() || `Capítulo ${cap}`;
+        const sTag = `S${temp.padStart(2, '0')}E${cap.padStart(2, '0')}`;
+
+        m3uEntry = `\n#EXTINF:-1 tvg-type="series" tvg-name="${titulo} ${sTag}" tvg-logo="${poster}" group-title="📺 SERIES | ${titulo} (T${temp})",${titulo} - T${temp} E${cap}: ${capTit}\n` +
+                   `#EXTVLCOPT:http-referrer=https://morencius.com/\n` +
+                   `#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n` +
+                   `${streamUrl}|Referer=https://morencius.com/\n`;
+      }
+
+      const btn = document.getElementById('btnGuardar');
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Guardando y haciendo git push...';
+      btn.disabled = true;
+
+      try {
+        // 1. Obtener contenido actual y sha del archivo peliculas.m3u en GitHub
+        const apiUrl = `https://api.github.com/repos/${repo}/contents/peliculas.m3u`;
+        const getRes = await fetch(apiUrl, {
+          headers: { 'Authorization': `token ${token}`, 'Accept': 'application/vnd.github.v3+json' }
         });
 
-        catalogoCompleto = [...pels, ...sers];
-        renderizarCatalogo(catalogoCompleto);
-      } catch (err) {
-        document.getElementById('mediaListContainer').innerHTML = `<p style="color:red; text-align:center;">Error cargando datos: ${err.message}</p>`;
-      }
-    }
+        let sha = '';
+        let contenidoActual = '#EXTM3U\n';
 
-    // 4. Renderizar Catálogo
-    function renderizarCatalogo(items) {
-      const container = document.getElementById('mediaListContainer');
-      if (items.length === 0) {
-        container.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding:30px;">No se encontraron resultados.</p>';
-        return;
-      }
-
-      container.innerHTML = items.map(item => {
-        const tieneOriginal = item.servidores.some(s => s.url_original && s.url_original.trim().length > 0);
-        const tieneM3u8 = item.servidores.some(s => s.url && s.url.includes('.m3u8'));
-
-        let badgeEstado = '<span class="badge badge-warn">Sin Enlace</span>';
-        if (tieneM3u8) {
-          badgeEstado = '<span class="badge badge-ok">.M3U8 ACTIVO</span>';
-        } else if (item.servidores.length > 0) {
-          badgeEstado = '<span class="badge badge-ok">EMBED ACTIVO</span>';
+        if (getRes.status === 200) {
+          const fileData = await getRes.json();
+          sha = fileData.sha;
+          contenidoActual = decodeURIComponent(escape(atob(fileData.content)));
         }
 
-        const badgeOriginal = tieneOriginal
-          ? '<span class="badge badge-ok">Original ✅</span>'
-          : '<span class="badge badge-err">Falta Original ⚠️</span>';
+        // 2. Concatenar la nueva entrada
+        const nuevoContenido = contenidoActual + m3uEntry;
+        const contenidoBase64 = btoa(unescape(encodeURIComponent(nuevoContenido)));
 
-        return `
-          <div class="media-item" onclick='abrirModal(${JSON.stringify(item).replace(/'/g, "&apos;")})'>
-            <img class="media-poster" src="${item.poster_url || 'https://via.placeholder.com/100x150?text=Velox'}" onerror="this.src='https://via.placeholder.com/100x150?text=Velox'">
-            <div class="media-info">
-              <div class="media-title">${item.titulo}</div>
-              <div class="media-meta">
-                <span>${item.anio || '2026'}</span> •
-                <span style="text-transform: capitalize;">${item.tipo}</span> •
-                ${badgeEstado}
-                ${badgeOriginal}
-              </div>
-            </div>
-            <button class="btn btn-secondary btn-sm">Editar ⚙️</button>
-          </div>
-        `;
-      }).join('');
-    }
+        // 3. Hacer commit y push directo a GitHub
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `token ${token}`,
+            'Accept': 'application/vnd.github.v3+json',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            message: `Agregar ${tipoActual === 'pelicula' ? 'película' : 'capítulo'}: ${titulo}`,
+            content: contenidoBase64,
+            sha: sha || undefined
+          })
+        });
 
-    // 5. Filtrar Catálogo
-    let filtroTipo = 'todos';
-    function setFiltro(tipo, el) {
-      document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
-      el.classList.add('active');
-      filtroTipo = tipo;
-      filtrarCatalogo();
-    }
-
-    function filtrarCatalogo() {
-      const q = document.getElementById('searchInput').value.toLowerCase().trim();
-      let res = catalogoCompleto;
-
-      if (filtroTipo === 'peliculas') res = res.filter(i => i.tipo === 'pelicula');
-      if (filtroTipo === 'series') res = res.filter(i => i.tipo === 'serie');
-      if (filtroTipo === 'sin_original') res = res.filter(i => !i.servidores.some(s => s.url_original && s.url_original.trim().length > 0));
-
-      if (q.length > 0) {
-        res = res.filter(i => i.titulo.toLowerCase().includes(q));
-      }
-
-      renderizarCatalogo(res);
-    }
-
-    // 6. Modal de Edición
-    function abrirModal(item) {
-      itemSeleccionado = item;
-      document.getElementById('modalTitle').innerText = `${item.titulo} (${item.anio || ''})`;
-      
-      const serv = item.servidores[0] || {};
-      document.getElementById('modalUrlInput').value = serv.url || '';
-      document.getElementById('modalOriginalInput').value = serv.url_original || '';
-      actualizarBotonActivar();
-
-      document.getElementById('editModal').style.display = 'flex';
-      probarVideoModal();
-    }
-
-    function actualizarBotonActivar() {
-      const orig = (document.getElementById('modalOriginalInput').value || document.getElementById('modalUrlInput').value || '').trim();
-      const btn = document.getElementById('btnActivarM3u8');
-      const msg = document.getElementById('activarMsg');
-      if (!btn) return;
-
-      if (orig && orig.startsWith('http')) {
-        btn.disabled = false;
-        btn.style.opacity = '1';
-        btn.style.background = '#00B4D8';
-        btn.style.color = '#000';
-        btn.innerHTML = '⚡ Activar de Nuevo (Hacer .m3u8)';
-        msg.style.display = 'none';
-      } else {
-        btn.disabled = true;
-        btn.style.opacity = '0.5';
-        btn.style.background = '#282C3D';
-        btn.style.color = '#8E94A5';
-        btn.innerHTML = '⚠️ Sin Enlace';
-        msg.innerText = 'Pega la URL del servidor primero para activarlo.';
-        msg.style.display = 'block';
-      }
-    }
-
-    // Unpack Dean Edwards Packer
-    function unpackDeanEdwards(script) {
-      try {
-        const match = script.match(/}\s*\('(.*?)'\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*'(.*?)'\.split\('\|'\)/) ||
-                      script.match(/}\s*\('(.*?)'\s*,\s*(\d+)\s*,\s*'(.*?)'\.split\('\|'\)/);
-        if (!match) return null;
-        let p = match[1], a = parseInt(match[2], 10), c = match.length > 4 ? parseInt(match[3], 10) : a, k = (match.length > 4 ? match[4] : match[3]).split('|');
-        function encodeBase(num, radix) {
-          const chars = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
-          if (num === 0) return '0';
-          let res = '';
-          while (num > 0) { res = chars[num % radix] + res; num = Math.floor(num / radix); }
-          return res;
-        }
-        while (c--) {
-          const key = (c < k.length && k[c]) ? k[c] : encodeBase(c, a);
-          p = p.replace(new RegExp('\\b' + encodeBase(c, a) + '\\b', 'g'), key);
-        }
-        return p;
-      } catch (e) { return null; }
-    }
-
-    function extractStreamFromUnpacked(unpacked, baseOrigin) {
-      const hls4Match = unpacked.match(/["']hls4["']\s*:\s*["']([^"']+)["']/);
-      if (hls4Match) {
-        let hls4 = hls4Match[1];
-        if (hls4.startsWith('/')) hls4 = baseOrigin + hls4;
-        return hls4;
-      }
-      const fileMatch = unpacked.match(/file\s*:\s*["']([^"']+\.m3u8[^"']*)["']/i);
-      if (fileMatch) {
-        let f = fileMatch[1];
-        if (f.startsWith('/')) f = baseOrigin + f;
-        return f;
-      }
-      const anyMatch = unpacked.match(/https?:\/\/[^\s'"<>]+\.m3u8[^\s'"<>]*/);
-      return anyMatch ? anyMatch[0] : null;
-    }
-
-    // Fetch con AbortController ultra rápido (máximo 2 segundos por intento)
-    async function fetchConTimeout(url, timeoutMs = 2000) {
-      const controller = new AbortController();
-      const id = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const res = await fetch(url, { signal: controller.signal, headers: { 'Accept': '*/*' } });
-        clearTimeout(id);
-        if (res && res.ok) {
-          const txt = await res.text();
-          if (txt && txt.length > 50) return txt;
-        }
-      } catch (_) {}
-      return null;
-    }
-
-    async function fetchHtmlWithCorsBypass(url) {
-      // 1. Intento directo rápido (1.2s)
-      const directo = await fetchConTimeout(url, 1200);
-      if (directo) return directo;
-
-      // 2. Puentes CORS rápidos con timeout estricto
-      const proxies = [
-        u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
-        u => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(u)}`
-      ];
-
-      for (const pFn of proxies) {
-        const txt = await fetchConTimeout(pFn(url), 2200);
-        if (txt) return txt;
-      }
-      return null;
-    }
-
-    async function extractSingleM3u8(rawUrl) {
-      let clean = rawUrl.trim();
-      if (clean.includes('.m3u8')) return clean;
-
-      const codeMatch = clean.match(/\/(?:e|embed|v|d|f)\/([a-zA-Z0-9_-]+)/);
-      const code = codeMatch ? codeMatch[1] : null;
-      const candidates = [];
-      if (code) {
-        if (clean.includes('vidhide') || clean.includes('morencius')) {
-          candidates.push(`https://morencius.com/embed/${code}`);
-        } else if (clean.includes('streamwish') || clean.includes('hglink')) {
-          candidates.push(`https://embedwish.com/e/${code}`);
-        }
-      }
-      candidates.push(clean);
-
-      for (const testUrl of candidates) {
-        try {
-          const uObj = new URL(testUrl);
-          const text = await fetchHtmlWithCorsBypass(testUrl);
-          if (!text) continue;
-          if (text.includes('Cloudflare') && text.includes('blocked')) continue;
-
-          const unpacked = unpackDeanEdwards(text);
-          if (unpacked) {
-            const stream = extractStreamFromUnpacked(unpacked, uObj.origin);
-            if (stream) return stream;
-          }
-          const match = text.match(/https?:\/\/[^\s'"<>]+\.m3u8[^\s'"<>]*/);
-          if (match) return match[0];
-        } catch (_) {}
-      }
-      return null;
-    }
-
-    // Activar de nuevo con feedback instantáneo y reproductor activo
-    async function activarDeNuevoM3u8() {
-      let orig = document.getElementById('modalOriginalInput').value.trim();
-      if (!orig) orig = document.getElementById('modalUrlInput').value.trim();
-      if (!orig) return;
-
-      document.getElementById('modalOriginalInput').value = orig;
-
-      const btn = document.getElementById('btnActivarM3u8');
-      const msg = document.getElementById('activarMsg');
-
-      btn.disabled = true;
-      btn.innerHTML = '🔄 Comprobando stream...';
-      msg.style.display = 'block';
-      msg.innerHTML = '<span style="color:#00B4D8;">Buscando .m3u8 fresco...</span>';
-
-      try {
-        const stream = await extractSingleM3u8(orig);
-        if (stream && stream.includes('.m3u8')) {
-          document.getElementById('modalUrlInput').value = stream;
-          msg.innerHTML = '<span style="color:var(--success); font-weight:bold;">✅ ¡.m3u8 extraído con éxito! Cargado en reproductor. Haz clic en Guardar.</span>';
-          probarVideoModal();
-        } else {
-          // Servidor con protección Cloudflare en proxies web: cargamos el embed en el visor para reproducción inmediata
-          if (!document.getElementById('modalUrlInput').value) {
-            document.getElementById('modalUrlInput').value = orig;
-          }
-          msg.innerHTML = '<span style="color:var(--warning); font-weight:bold;">⚡ Servidor activo vía Embed. Se cargó directamente en el visor de arriba para reproducir.</span>';
-          probarVideoModal();
-        }
-      } catch (err) {
-        msg.innerHTML = '<span style="color:var(--warning);">⚡ Enlace listo para reproducir en el visor de arriba.</span>';
-        probarVideoModal();
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = '⚡ Activar de Nuevo (Hacer .m3u8)';
-      }
-    }
-
-    function abrirEnVentanaNueva() {
-      const url = (document.getElementById('modalUrlInput').value || document.getElementById('modalOriginalInput').value || '').trim();
-      if (url) window.open(url, '_blank');
-    }
-
-    function cerrarModal() {
-      const video = document.getElementById('playerPreview');
-      const iframe = document.getElementById('iframePreview');
-      video.pause();
-      video.removeAttribute('src');
-      if (hlsInstance) {
-        hlsInstance.destroy();
-        hlsInstance = null;
-      }
-      iframe.src = 'about:blank';
-      document.getElementById('editModal').style.display = 'none';
-    }
-
-    // Reproductor Dual: Video Nativo HLS o Iframe Embed
-    function probarVideoModal() {
-      const url = (document.getElementById('modalUrlInput').value || document.getElementById('modalOriginalInput').value || '').trim();
-      const video = document.getElementById('playerPreview');
-      const iframe = document.getElementById('iframePreview');
-      const placeholder = document.getElementById('playerPlaceholder');
-
-      // Limpiar estados previos
-      if (hlsInstance) {
-        hlsInstance.destroy();
-        hlsInstance = null;
-      }
-      video.pause();
-      video.removeAttribute('src');
-      iframe.src = 'about:blank';
-
-      if (!url) {
-        video.style.display = 'none';
-        iframe.style.display = 'none';
-        placeholder.style.display = 'flex';
-        placeholder.innerHTML = '<span>⚠️ Sin enlace para reproducir</span>';
-        return;
-      }
-
-      placeholder.style.display = 'none';
-
-      // 1. Si es stream .m3u8 directo
-      if (url.includes('.m3u8') || url.endsWith('.mp4') || url.includes('/hls/')) {
-        iframe.style.display = 'none';
-        video.style.display = 'block';
-
-        if (Hls.isSupported()) {
-          hlsInstance = new Hls({ enableWorker: true, lowLatencyMode: true });
-          hlsInstance.loadSource(url);
-          hlsInstance.attachMedia(video);
-          hlsInstance.on(Hls.Events.MANIFEST_PARSED, () => {
-            video.play().catch(() => {});
-          });
-        } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-          video.src = url;
-          video.play().catch(() => {});
-        }
-      } else {
-        // 2. Si es enlace Embed (VidHide, Morencius, Streamwish, etc.)
-        // Se reproduce perfectamente dentro del iframe seguro del panel
-        video.style.display = 'none';
-        iframe.style.display = 'block';
-        iframe.src = url;
-      }
-    }
-
-    async function guardarCambiosServidor() {
-      if (!itemSeleccionado) return;
-      const nuevaUrl = document.getElementById('modalUrlInput').value.trim();
-      const nuevaOriginal = document.getElementById('modalOriginalInput').value.trim();
-
-      try {
-        if (itemSeleccionado.tipo === 'pelicula') {
-          const serv = itemSeleccionado.servidores[0];
-          if (serv && serv.id) {
-            await db.from('pelicula_servidores').update({
-              url: nuevaUrl,
-              url_original: nuevaOriginal
-            }).eq('id', serv.id);
+        if (putRes.ok) {
+          mostrarAlerta(`¡Éxito! "${titulo}" guardada en GitHub IPTV. Tu lista se actualizó al instante.`, 'success');
+          if (tipoActual === 'pelicula') {
+            document.getElementById('peliUrl').value = '';
           } else {
-            await db.from('pelicula_servidores').insert({
-              pelicula_id: itemSeleccionado.id,
-              url: nuevaUrl,
-              url_original: nuevaOriginal,
-              servidor: 'VidHide',
-              idioma: 'Latino',
-              calidad: 'HD'
-            });
+            document.getElementById('serieCap').value = parseInt(document.getElementById('serieCap').value || '1') + 1;
+            document.getElementById('serieUrl').value = '';
           }
-        } else if (itemSeleccionado.tipo === 'serie') {
-          // Para series, actualizar el servidor seleccionado
-          const serv = itemSeleccionado.servidores[0];
-          if (serv && serv.id) {
-            await db.from('episodio_servidores').update({
-              url: nuevaUrl,
-              url_original: nuevaOriginal
-            }).eq('id', serv.id);
-          }
-        }
-
-        alert('✅ ¡Cambios guardados exitosamente en Supabase!');
-        cerrarModal();
-        await cargarCatalogo();
-      } catch (e) {
-        alert('Error guardando en Supabase: ' + e.message);
-      }
-    }
-
-    // Conversor Rápido (Tab 2)
-    async function procesarExtractor() {
-      const raw = document.getElementById('converterInput').value.trim();
-      const resBox = document.getElementById('converterResults');
-      if (!raw) return;
-
-      const lineas = raw.split('\n').map(l => l.trim()).filter(l => l.length > 0);
-      resBox.style.display = 'block';
-      resBox.innerHTML = '<p style="color:var(--text-muted); font-size:12px;">🔄 Procesando enlaces...</p>';
-
-      let html = '<div class="card-title" style="margin-bottom:10px;">Resultados:</div>';
-      for (const u of lineas) {
-        const stream = await extractSingleM3u8(u);
-        if (stream && stream.includes('.m3u8')) {
-          html += `
-            <div style="background:var(--surface-elevated); padding:10px; border-radius:6px; margin-bottom:8px; border:1px solid var(--border);">
-              <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Original: ${u}</div>
-              <div style="font-size:12px; color:var(--success); font-family:monospace; word-break:break-all;">${stream}</div>
-            </div>`;
         } else {
-          html += `
-            <div style="background:var(--surface-elevated); padding:10px; border-radius:6px; margin-bottom:8px; border:1px solid var(--border);">
-              <div style="font-size:11px; color:var(--text-muted); margin-bottom:4px;">Original: ${u}</div>
-              <div style="font-size:12px; color:var(--warning);">Enlace Embed Activo: ${u}</div>
-            </div>`;
+          const errData = await putRes.json();
+          mostrarAlerta('Error de GitHub: ' + (errData.message || 'Token inválido o sin permisos'), 'error');
         }
-      }
-      resBox.innerHTML = html;
-    }
-
-    // 7. Navegación Tabs
-    function setTab(tab) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-      document.getElementById('tabCatalogo').style.display = 'none';
-      document.getElementById('tabExtractor').style.display = 'none';
-      document.getElementById('tabAlertas').style.display = 'none';
-
-      if (tab === 'catalogo') {
-        document.getElementById('tabCatalogo').style.display = 'block';
-        document.querySelectorAll('.tab-btn')[0].classList.add('active');
-      } else if (tab === 'extractor') {
-        document.getElementById('tabExtractor').style.display = 'block';
-        document.querySelectorAll('.tab-btn')[1].classList.add('active');
-      } else if (tab === 'alertas') {
-        document.getElementById('tabAlertas').style.display = 'block';
-        document.querySelectorAll('.tab-btn')[2].classList.add('active');
+      } catch (err) {
+        mostrarAlerta('Excepción al conectar con GitHub: ' + err.message, 'error');
+      } finally {
+        btn.innerHTML = '<i class="fa-brands fa-github"></i> Guardar Directo en GitHub IPTV (peliculas.m3u)';
+        btn.disabled = false;
       }
     }
   </script>
