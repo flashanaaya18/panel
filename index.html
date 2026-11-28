@@ -178,18 +178,21 @@
     <!-- Sección de Enlaces y Capítulos -->
     <div class="card">
       <div class="card-title">
-        <i class="fa-solid fa-link"></i> 2. Enlace de Streaming (.m3u8 o VidHide)
+        <i class="fa-solid fa-link"></i> 2. Enlace de Streaming (Google Drive MP4, .m3u8 o Enlace Directo)
       </div>
 
       <!-- MODO PELICULA -->
       <div id="formPelicula">
         <div class="form-group">
-          <label class="form-label">Enlace de Reproducción (Pega aquí tu .m3u8 o link VidHide):</label>
+          <label class="form-label">Enlace de Reproducción (Google Drive, .mp4 o .m3u8):</label>
           <div class="input-row">
-            <input type="text" id="peliUrl" class="input" placeholder="https://morencius.com/stream/.../master.m3u8 o https://vidhidepro.com/embed/...">
-            <button class="btn btn-cyan" onclick="convertirAM3u8('peliUrl')">
-              <i class="fa-solid fa-bolt"></i> Extraer .m3u8
+            <input type="text" id="peliUrl" class="input" placeholder="https://drive.google.com/file/d/... o https://.../video.mp4" oninput="autoDetectarDrive(this)">
+            <button class="btn btn-cyan" onclick="convertirEnlace('peliUrl')">
+              <i class="fa-solid fa-bolt"></i> Convertir
             </button>
+          </div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">
+            <i class="fa-brands fa-google-drive" style="color: #4285F4;"></i> <b>Si usas Google Drive:</b> asegúrate de poner el archivo en <i>"Cualquier persona con el enlace"</i> en Drive.
           </div>
         </div>
       </div>
@@ -211,12 +214,15 @@
           <input type="text" id="serieCapTitulo" class="input" placeholder="Ej: El regreso">
         </div>
         <div class="form-group">
-          <label class="form-label">Enlace del Capítulo (.m3u8 o VidHide):</label>
+          <label class="form-label">Enlace del Capítulo (Google Drive, .mp4 o .m3u8):</label>
           <div class="input-row">
-            <input type="text" id="serieUrl" class="input" placeholder="https://morencius.com/.../master.m3u8">
-            <button class="btn btn-cyan" onclick="convertirAM3u8('serieUrl')">
-              <i class="fa-solid fa-bolt"></i> Extraer .m3u8
+            <input type="text" id="serieUrl" class="input" placeholder="https://drive.google.com/file/d/... o enlace .mp4" oninput="autoDetectarDrive(this)">
+            <button class="btn btn-cyan" onclick="convertirEnlace('serieUrl')">
+              <i class="fa-solid fa-bolt"></i> Convertir
             </button>
+          </div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">
+            <i class="fa-brands fa-google-drive" style="color: #4285F4;"></i> <b>Si usas Google Drive:</b> asegúrate de compartir el archivo como <i>"Cualquier persona con el enlace"</i>.
           </div>
         </div>
       </div>
@@ -380,17 +386,48 @@
       mostrarAlerta(`Seleccionado manualmente: "${q}". Ahora ingresa tu enlace abajo y presiona Guardar.`, 'success');
     }
 
-    // 2. Extraer .m3u8 si pegan un enlace de VidHide
-    async function convertirAM3u8(inputId) {
+    // Detección y conversión de Google Drive y otros formatos
+    function limpiarYConvertirEnlace(url) {
+      if (!url) return '';
+      url = url.trim();
+
+      // Detección de Google Drive
+      const driveMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/) || url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+      if (driveMatch && driveMatch[1]) {
+        const fileId = driveMatch[1];
+        // Enlace de streaming directo con confirmación de descarga para IPTV
+        return `https://drive.google.com/uc?export=download&confirm=t&id=${fileId}&ext=.mp4?vod=/movie/video.mp4`;
+      }
+      return url;
+    }
+
+    function autoDetectarDrive(inputEl) {
+      const val = inputEl.value.trim();
+      if (val.includes('drive.google.com/file/d/') || val.includes('drive.google.com/open?id=')) {
+        const converted = limpiarYConvertirEnlace(val);
+        inputEl.value = converted;
+        mostrarAlerta('¡Enlace de Google Drive convertido a streaming directo para IPTV! Asegúrate de que el archivo esté compartido en Drive como "Cualquier persona con el enlace".', 'success');
+      }
+    }
+
+    // 2. Extraer o Convertir Enlace
+    async function convertirEnlace(inputId) {
       const el = document.getElementById(inputId);
       const url = el.value.trim();
       if (!url) return mostrarAlerta('Ingresa un enlace primero.', 'error');
-      if (url.includes('.m3u8')) return mostrarAlerta('¡Ya es un enlace .m3u8!', 'success');
+
+      // Si es Google Drive
+      if (url.includes('drive.google.com')) {
+        el.value = limpiarYConvertirEnlace(url);
+        return mostrarAlerta('¡Enlace de Google Drive optimizado para IPTV! Recuerda compartirlo como público en Drive.', 'success');
+      }
+
+      if (url.includes('.m3u8')) return mostrarAlerta('¡Ya es un enlace .m3u8 listo!', 'success');
+      if (url.includes('.mp4')) return mostrarAlerta('¡Ya es un enlace .mp4 directo listo!', 'success');
 
       mostrarAlerta('Extrayendo streaming .m3u8...', 'info');
 
       try {
-        // Consultar extractor ligero
         const res = await fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`);
         const html = await res.text();
         const m3u8Match = html.match(/https?:\/\/[^\s'"<>]+\.m3u8[^\s'"<>]*/);
@@ -398,7 +435,7 @@
           el.value = m3u8Match[0];
           mostrarAlerta('¡Enlace .m3u8 extraído con éxito!', 'success');
         } else {
-          mostrarAlerta('No se pudo auto-extraer el .m3u8. Puedes usarlo directo o colocar el .m3u8 manualmente.', 'info');
+          mostrarAlerta('No se pudo auto-extraer el .m3u8. Puedes usarlo directo o colocar el enlace manualmente.', 'info');
         }
       } catch (e) {
         mostrarAlerta('No se pudo convertir automáticamente, se usará el enlace tal como está.', 'info');
@@ -416,7 +453,7 @@
       }
 
       if (!itemSeleccionado) {
-        return mostrarAlerta('Busca y selecciona una película o serie de TMDB primero.', 'error');
+        return mostrarAlerta('Busca y selecciona una película o serie de TMDB primero (o pulsa Manual).', 'error');
       }
 
       const titulo = itemSeleccionado.title || itemSeleccionado.name || '';
@@ -427,15 +464,17 @@
       let m3uEntry = '';
 
       if (tipoActual === 'pelicula') {
-        streamUrl = document.getElementById('peliUrl').value.trim();
+        streamUrl = limpiarYConvertirEnlace(document.getElementById('peliUrl').value.trim());
         if (!streamUrl) return mostrarAlerta('Ingresa el enlace de la película.', 'error');
 
-        m3uEntry = `\n#EXTINF:-1 tvg-type="movie" tvg-name="${titulo}" tvg-logo="${poster}" group-title="🎬 PELÍCULAS | ${year}",${titulo} (${year})\n` +
-                   `#EXTVLCOPT:http-referrer=https://morencius.com/\n` +
-                   `#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n` +
-                   `${streamUrl}|Referer=https://morencius.com/\n`;
+        const esVidhide = streamUrl.includes('morencius.com') || streamUrl.includes('vidhide');
+        const headers = esVidhide
+          ? `#EXTVLCOPT:http-referrer=https://morencius.com/\n#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n${streamUrl}|Referer=https://morencius.com/\n`
+          : `${streamUrl}\n`;
+
+        m3uEntry = `\n#EXTINF:-1 tvg-type="movie" tvg-name="${titulo}" tvg-logo="${poster}" group-title="🎬 PELÍCULAS | ${year}",${titulo} (${year})\n` + headers;
       } else {
-        streamUrl = document.getElementById('serieUrl').value.trim();
+        streamUrl = limpiarYConvertirEnlace(document.getElementById('serieUrl').value.trim());
         if (!streamUrl) return mostrarAlerta('Ingresa el enlace del capítulo de la serie.', 'error');
 
         const temp = document.getElementById('serieTemp').value || '1';
@@ -443,10 +482,12 @@
         const capTit = document.getElementById('serieCapTitulo').value.trim() || `Capítulo ${cap}`;
         const sTag = `S${temp.padStart(2, '0')}E${cap.padStart(2, '0')}`;
 
-        m3uEntry = `\n#EXTINF:-1 tvg-type="series" tvg-name="${titulo} ${sTag}" tvg-logo="${poster}" group-title="📺 SERIES | ${titulo} (T${temp})",${titulo} - T${temp} E${cap}: ${capTit}\n` +
-                   `#EXTVLCOPT:http-referrer=https://morencius.com/\n` +
-                   `#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n` +
-                   `${streamUrl}|Referer=https://morencius.com/\n`;
+        const esVidhide = streamUrl.includes('morencius.com') || streamUrl.includes('vidhide');
+        const headers = esVidhide
+          ? `#EXTVLCOPT:http-referrer=https://morencius.com/\n#EXTVLCOPT:http-user-agent=Mozilla/5.0 (Windows NT 10.0; Win64; x64)\n${streamUrl}|Referer=https://morencius.com/\n`
+          : `${streamUrl}\n`;
+
+        m3uEntry = `\n#EXTINF:-1 tvg-type="series" tvg-name="${titulo} ${sTag}" tvg-logo="${poster}" group-title="📺 SERIES | ${titulo} (T${temp})",${titulo} - T${temp} E${cap}: ${capTit}\n` + headers;
       }
 
       const btn = document.getElementById('btnGuardar');
