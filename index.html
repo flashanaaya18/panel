@@ -88,6 +88,25 @@
     .config-toggle { display: flex; align-items: center; justify-content: space-between; cursor: pointer; }
     .config-content { display: none; margin-top: 14px; }
     .config-content.open { display: block; }
+
+    /* Optimización Móvil Responsiva */
+    @media (max-width: 600px) {
+      .container { padding: 12px 10px; }
+      .card { padding: 14px; margin-bottom: 14px; }
+      .topbar { padding: 12px 14px; }
+      .logo { font-size: 17px; }
+      .input-row { flex-wrap: wrap; }
+      .input-row .input { width: 100%; min-width: 100%; }
+      .input-row .btn { flex: 1; padding: 12px 10px; font-size: 13px; }
+      .tmdb-results { -webkit-overflow-scrolling: touch; scroll-snap-type: x mandatory; }
+      .tmdb-card { scroll-snap-align: start; width: 105px; }
+      .tmdb-card img { height: 135px; }
+      .preview-box { flex-direction: row; align-items: flex-start; gap: 12px; padding: 12px; }
+      .preview-poster { width: 65px; height: 95px; }
+      .preview-title { font-size: 14px; }
+      .preview-desc { font-size: 11px; -webkit-line-clamp: 2; }
+      .btn-github { font-size: 14px !important; padding: 14px !important; }
+    }
   </style>
 </head>
 <body>
@@ -104,6 +123,19 @@
   </div>
 
   <div class="container">
+
+    <!-- Enlace Rápido Lista IPTV -->
+    <div style="background: rgba(0, 180, 216, 0.08); border: 1px solid rgba(0, 180, 216, 0.25); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+      <div style="min-width: 0; flex: 1;">
+        <div style="font-size: 11px; color: var(--cyan); font-weight: bold; text-transform: uppercase; letter-spacing: 0.5px;">Tu Lista IPTV para la App / Smart TV:</div>
+        <div style="font-size: 12px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px;">
+          https://raw.githubusercontent.com/flashanaaya18/iptv-pelis/main/peliculas.m3u
+        </div>
+      </div>
+      <button class="btn btn-cyan" style="padding: 8px 14px; font-size: 12px;" onclick="copiarListaM3u()" title="Copiar enlace M3U">
+        <i class="fa-solid fa-copy"></i> Copiar
+      </button>
+    </div>
 
     <!-- Configuración GitHub Token -->
     <div class="config-box">
@@ -254,6 +286,19 @@
         document.getElementById('tmdbCustomKey').value = savedTmdb;
       }
     };
+
+    function copiarListaM3u() {
+      const url = 'https://raw.githubusercontent.com/flashanaaya18/iptv-pelis/main/peliculas.m3u';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          mostrarAlerta('¡Enlace de tu lista IPTV copiado al portapapeles! Pégalo en tu app de IPTV.', 'success');
+        }).catch(() => {
+          prompt('Copia tu enlace IPTV aquí:', url);
+        });
+      } else {
+        prompt('Copia tu enlace IPTV aquí:', url);
+      }
+    }
 
     function toggleConfig() {
       const box = document.getElementById('configContent');
